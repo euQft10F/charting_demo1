@@ -8,12 +8,10 @@ interface SegmentedFieldProps<T extends string> {
   options: readonly T[]
   value: T
   onChange: (value: T) => void
-  /** Text shown for each option, as written; the option itself, capitalised, when left out. */
-  labels?: Record<T, string>
 }
 
 /** A labelled single-choice toggle group; the chosen option can't be deselected. */
-export function SegmentedField<T extends string>({ label, options, value, onChange, labels }: SegmentedFieldProps<T>) {
+export function SegmentedField<T extends string>({ label, options, value, onChange }: SegmentedFieldProps<T>) {
   return (
     <Field className="w-auto">
       <FieldLabel>{label}</FieldLabel>
@@ -31,7 +29,7 @@ export function SegmentedField<T extends string>({ label, options, value, onChan
             value={option}
             className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
           >
-            {labels?.[option] ?? capitalise(option)}
+            {capitalise(option)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

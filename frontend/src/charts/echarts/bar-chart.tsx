@@ -3,7 +3,7 @@ import type { BarSeriesOption, EChartsOption } from 'echarts'
 import { EChart } from '@/charts/echarts/echart'
 import { axisTooltip, BASE_OPTION, categoryAxis, valueAxis } from '@/charts/echarts/shared'
 import { formatBarValue, formatPercent } from '@/charts/format'
-import type { BarChartProps } from '@/charts/types'
+import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 /** A solid line along 0, so bars above and below read against it. */
@@ -13,6 +13,15 @@ const ZERO_LINE: BarSeriesOption['markLine'] = {
   label: { show: false },
   lineStyle: { color: CHART_THEME.zeroLine, type: 'solid', width: 1 },
   data: [{ yAxis: 0 }],
+}
+
+interface BarChartProps {
+  /** One label per group of bars, left to right. */
+  categories: string[]
+  /** One bar per series in every category; `values[i]` belongs to `categories[i]`. Values are %. */
+  series: { name: string; color: string; values: number[] }[]
+  /** The side the value axis sits on. */
+  axisSide: AxisSide
 }
 
 /**

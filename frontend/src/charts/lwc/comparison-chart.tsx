@@ -9,8 +9,7 @@ import {
 import { useEffect, useRef } from 'react'
 
 import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lwc/shared'
-import type { ComparisonChartProps } from '@/charts/types'
-import { oppositeSide } from '@/lib/axis-side'
+import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
@@ -18,6 +17,20 @@ interface ChartHandles {
   benchmark: ISeriesApi<'Line'>
   strategy: ISeriesApi<'Line'>
   difference: ISeriesApi<'Baseline'>
+}
+
+interface ComparisonChartProps {
+  dates: string[]
+  /** Benchmark Levels, rebased or raw. */
+  benchmark: number[]
+  /** Strategy Levels, rebased or raw. */
+  strategy: number[]
+  /** Cumulative Difference in %. */
+  difference: number[]
+  /** Log (true) or linear (false) Level axis. */
+  logScale: boolean
+  /** The side the Level axis sits on; the Cumulative Difference axis takes the other. */
+  axisSide: AxisSide
 }
 
 /** Lightweight Charts renderer for the Comparison Chart: Levels plus the Cumulative Difference. */

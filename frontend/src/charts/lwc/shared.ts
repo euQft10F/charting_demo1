@@ -24,7 +24,7 @@ export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): 
     rightPriceScale: { borderVisible: false, visible: true, ...scale },
     leftPriceScale: { borderVisible: false, visible: true, ...scale },
     // Keep the same dates in view when the chart is resized (by default it keeps the bar spacing and
-    // shows fewer dates), so a chart reused in a narrower compare panel still shows its whole Window.
+    // shows fewer dates), so a narrower chart still shows its whole Window.
     timeScale: { borderVisible: false, lockVisibleTimeRangeOnResize: true },
   }
 }

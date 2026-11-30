@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
+import { ComparisonChart } from '@/charts/lwc/comparison-chart'
 import { ChartCard } from '@/components/chart-card'
 import { LabelledCheckbox } from '@/components/labelled-checkbox'
 import { WindowFields } from '@/components/window-fields'
@@ -8,9 +9,15 @@ import { useWindowForm } from '@/lib/window-form'
 import { CHART_THEME } from '@/lib/colors'
 import { cumulativeDifference } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
+import type { AxisSide } from '@/lib/axis-side'
 import type { DateRange } from '@/lib/window'
 
-export function ComparisonCard({ history, axisSide, libraries, onAxisSideChange }: CardProps) {
+interface ComparisonCardProps extends CardProps {
+  /** Changes the shared Axis Side; only this card offers the control. */
+  onAxisSideChange: (side: AxisSide) => void
+}
+
+export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
   const { indices } = history
   const available: DateRange = history
   const { form, applied, range } = useWindowForm(available)
@@ -45,23 +52,20 @@ export function ComparisonCard({ history, axisSide, libraries, onAxisSideChange 
           extras: [{ color: CHART_THEME.difference, label: 'Cumulative Difference (%)' }],
         }
       }
-      libraries={libraries}
       isFetching={levels.isFetching}
       error={levels.error}
       emptyReason={sliced && sliced.dates.length < 2 ? 'Not enough data in this Window.' : undefined}
-      renderChart={
-        sliced && shown && difference &&
-        (({ ComparisonChart }) => (
-          <ComparisonChart
-            dates={sliced.dates}
-            benchmark={shown.benchmark}
-            strategy={shown.strategy}
-            difference={difference}
-            logScale={logScale}
-            axisSide={axisSide}
-          />
-        ))
-      }
-    />
+    >
+      {sliced && shown && difference && (
+        <ComparisonChart
+          dates={sliced.dates}
+          benchmark={shown.benchmark}
+          strategy={shown.strategy}
+          difference={difference}
+          logScale={logScale}
+          axisSide={axisSide}
+        />
+      )}
+    </ChartCard>
   )
 }

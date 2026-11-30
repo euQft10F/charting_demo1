@@ -11,9 +11,8 @@ import {
 import { useEffect, useRef } from 'react'
 
 import { themedChartOptions, toData } from '@/charts/lwc/shared'
-import type { DrawdownPeriodsChartProps } from '@/charts/types'
 import type { DrawdownPeriod } from '@/lib/api'
-import { oppositeSide } from '@/lib/axis-side'
+import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
@@ -65,6 +64,17 @@ class PeriodBands implements ISeriesPrimitive<Time> {
       }
     })
   }
+}
+
+interface DrawdownPeriodsChartProps {
+  dates: string[]
+  /** Benchmark Levels, rebased or raw. */
+  benchmark: number[]
+  /** Strategy Levels, rebased or raw. */
+  strategy: number[]
+  /** Drawdown Periods to shade, peak to trough. */
+  periods: DrawdownPeriod[]
+  axisSide: AxisSide
 }
 
 /** Lightweight Charts renderer for the Drawdown Periods Chart: both Levels with shaded Periods. */

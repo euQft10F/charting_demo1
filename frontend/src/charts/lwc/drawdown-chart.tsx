@@ -10,8 +10,7 @@ import { useEffect, useRef } from 'react'
 
 import { FLAT_DRAWDOWN_RANGE } from '@/charts/drawdown-axis'
 import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lwc/shared'
-import type { DrawdownChartProps } from '@/charts/types'
-import { oppositeSide } from '@/lib/axis-side'
+import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
@@ -31,6 +30,15 @@ function drawdownSeriesOptions(line: string, fill: string): BaselineSeriesPartia
       return { ...info, priceRange: { minValue, maxValue: 0 } }
     },
   }
+}
+
+interface DrawdownChartProps {
+  dates: string[]
+  /** Benchmark Drawdown in %; undefined when no Benchmark is chosen. */
+  benchmark?: number[]
+  /** Strategy Drawdown in %; undefined when no Strategy is chosen. */
+  strategy?: number[]
+  axisSide: AxisSide
 }
 
 /** Lightweight Charts renderer for the Drawdown Chart: both Drawdowns, overlaid. */
