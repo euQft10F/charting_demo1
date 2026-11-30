@@ -8,10 +8,8 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { FLAT_DRAWDOWN_RANGE } from '@/charts/drawdown-axis'
-import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lwc/shared'
-import type { DrawdownChartProps } from '@/charts/types'
-import { oppositeSide } from '@/lib/axis-side'
+import { shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
@@ -20,20 +18,32 @@ interface ChartHandles {
   strategy: ISeriesApi<'Baseline'>
 }
 
-/** Drawdowns are never above 0, so the area hangs from the 0 line and the y-axis tops out at 0. */
+/**
+ * Drawdowns are never above 0, so the area hangs from the 0 line and the Drawdown axis tops out at 0. A
+ * Window with no Drawdown at all is flat at 0, and its axis runs from -1 so there is room below.
+ */
 function drawdownSeriesOptions(line: string, fill: string): BaselineSeriesPartialOptions {
   return {
     ...shadedAreaOptions(line, fill, 2),
     autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
       const info = original()
       if (!info?.priceRange) return info
-      const minValue = info.priceRange.minValue < 0 ? info.priceRange.minValue : FLAT_DRAWDOWN_RANGE[0]
+      const minValue = info.priceRange.minValue < 0 ? info.priceRange.minValue : -1
       return { ...info, priceRange: { minValue, maxValue: 0 } }
     },
   }
 }
 
-/** Lightweight Charts renderer for the Drawdown Chart: both Drawdowns, overlaid. */
+interface DrawdownChartProps {
+  dates: string[]
+  /** Benchmark Drawdown in %; undefined when no Benchmark is chosen. */
+  benchmark?: number[]
+  /** Strategy Drawdown in %; undefined when no Strategy is chosen. */
+  strategy?: number[]
+  axisSide: AxisSide
+}
+
+/** The Drawdown Chart: both Drawdowns, overlaid. */
 export function DrawdownChart({ dates, benchmark, strategy, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
@@ -62,26 +72,22 @@ export function DrawdownChart({ dates, benchmark, strategy, axisSide }: Drawdown
     }
   }, [])
 
+  // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
-    const h = handles.current
-    if (!h) return
-    h.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.strategy.applyOptions({ priceScaleId: axisSide })
-    // Only the Drawdown axis is shown; the other edge stays empty.
-    h.chart.priceScale(axisSide).applyOptions({ visible: true })
-    h.chart.priceScale(oppositeSide(axisSide)).applyOptions({ visible: false })
+    const h = handles.current!
+    showSingleAxis(h.chart, axisSide, [h.benchmark, h.strategy])
   }, [axisSide])
 
   useEffect(() => {
-    handles.current?.benchmark.setData(benchmark ? toData(dates, benchmark) : [])
+    handles.current!.benchmark.setData(benchmark ? toData(dates, benchmark) : [])
   }, [dates, benchmark])
   useEffect(() => {
-    handles.current?.strategy.setData(strategy ? toData(dates, strategy) : [])
+    handles.current!.strategy.setData(strategy ? toData(dates, strategy) : [])
   }, [dates, strategy])
 
   // Refit the time axis whenever the Window changes.
   useEffect(() => {
-    handles.current?.chart.timeScale().fitContent()
+    handles.current!.chart.timeScale().fitContent()
   }, [dates])
 
   return <div ref={container} className="h-full w-full" />

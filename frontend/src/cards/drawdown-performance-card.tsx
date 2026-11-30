@@ -1,21 +1,20 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
+import { BarChart } from '@/charts/bar-chart'
 import { ChartCard } from '@/components/chart-card'
 import { DEFAULT_PERIOD_COUNT, PeriodCountField } from '@/components/period-count-field'
 import { WindowFields } from '@/components/window-fields'
-import { toBarSeries } from '@/lib/bars'
 import { useDrawdownPerformance } from '@/lib/queries'
 import { useWindowForm } from '@/lib/window-form'
 
-export function DrawdownPerformanceCard({ history, axisSide, libraries }: CardProps) {
+export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
   const { form, applied, range } = useWindowForm(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
 
   const performance = useDrawdownPerformance(applied.benchmark, applied.strategy, range, count)
 
   const data = performance.data
-  const bars = data && toBarSeries(data.series)
   const [benchmark, strategy] = data?.series ?? []
 
   return (
@@ -29,15 +28,11 @@ export function DrawdownPerformanceCard({ history, axisSide, libraries }: CardPr
         </div>
       }
       legend={benchmark && strategy && { benchmark: benchmark.name, strategy: strategy.name }}
-      libraries={libraries}
       isFetching={performance.isFetching}
       error={performance.error}
       emptyReason={data?.categories.length === 0 ? 'No Drawdown Periods in this Window.' : undefined}
-      renderChart={
-        data &&
-        bars &&
-        (({ BarChart }) => <BarChart categories={data.categories} series={bars} axisSide={axisSide} />)
-      }
-    />
+    >
+      {data && <BarChart categories={data.categories} series={data.series} axisSide={axisSide} />}
+    </ChartCard>
   )
 }

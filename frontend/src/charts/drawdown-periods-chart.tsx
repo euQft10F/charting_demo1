@@ -10,10 +10,9 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { themedChartOptions, toData } from '@/charts/lwc/shared'
-import type { DrawdownPeriodsChartProps } from '@/charts/types'
+import { showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import type { DrawdownPeriod } from '@/lib/api'
-import { oppositeSide } from '@/lib/axis-side'
+import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
@@ -67,7 +66,18 @@ class PeriodBands implements ISeriesPrimitive<Time> {
   }
 }
 
-/** Lightweight Charts renderer for the Drawdown Periods Chart: both Levels with shaded Periods. */
+interface DrawdownPeriodsChartProps {
+  dates: string[]
+  /** Benchmark Levels, rebased or raw. */
+  benchmark: number[]
+  /** Strategy Levels, rebased or raw. */
+  strategy: number[]
+  /** Drawdown Periods to shade, peak to trough. */
+  periods: DrawdownPeriod[]
+  axisSide: AxisSide
+}
+
+/** The Drawdown Periods Chart: both Levels with shaded Periods. */
 export function DrawdownPeriodsChart({
   dates,
   benchmark,
@@ -95,29 +105,25 @@ export function DrawdownPeriodsChart({
     }
   }, [])
 
+  // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
-    const h = handles.current
-    if (!h) return
-    h.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.strategy.applyOptions({ priceScaleId: axisSide })
-    // Only the Level axis is shown; the other edge stays empty.
-    h.chart.priceScale(axisSide).applyOptions({ visible: true })
-    h.chart.priceScale(oppositeSide(axisSide)).applyOptions({ visible: false })
+    const h = handles.current!
+    showSingleAxis(h.chart, axisSide, [h.benchmark, h.strategy])
   }, [axisSide])
 
   useEffect(() => {
-    handles.current?.benchmark.setData(toData(dates, benchmark))
+    handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
   useEffect(() => {
-    handles.current?.strategy.setData(toData(dates, strategy))
+    handles.current!.strategy.setData(toData(dates, strategy))
   }, [dates, strategy])
   useEffect(() => {
-    handles.current?.bands.setPeriods(periods)
+    handles.current!.bands.setPeriods(periods)
   }, [periods])
 
   // Refit the time axis only when the Window changes, not on Rebase.
   useEffect(() => {
-    handles.current?.chart.timeScale().fitContent()
+    handles.current!.chart.timeScale().fitContent()
   }, [dates])
 
   return <div ref={container} className="h-full w-full" />

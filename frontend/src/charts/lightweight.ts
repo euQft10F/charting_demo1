@@ -2,16 +2,20 @@ import type {
   BaselineSeriesPartialOptions,
   ChartOptions,
   DeepPartial,
+  IChartApi,
+  ISeriesApi,
   PriceScaleOptions,
+  SeriesType,
 } from 'lightweight-charts'
 
+import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 /** Lightweight Charts time-series data from parallel date and value arrays. */
 export const toData = (dates: string[], values: number[]) =>
   dates.map((time, i) => ({ time, value: values[i] }))
 
-/** The themed chart every Lightweight Charts renderer starts from; `scale` applies to both value axes. */
+/** The themed chart every Lightweight Charts chart starts from; `scale` applies to both value axes. */
 export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): DeepPartial<ChartOptions> {
   return {
     autoSize: true,
@@ -24,7 +28,7 @@ export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): 
     rightPriceScale: { borderVisible: false, visible: true, ...scale },
     leftPriceScale: { borderVisible: false, visible: true, ...scale },
     // Keep the same dates in view when the chart is resized (by default it keeps the bar spacing and
-    // shows fewer dates), so a chart reused in a narrower compare panel still shows its whole Window.
+    // shows fewer dates), so a narrower chart still shows its whole Window.
     timeScale: { borderVisible: false, lockVisibleTimeRangeOnResize: true },
   }
 }
@@ -43,4 +47,11 @@ export function shadedAreaOptions(line: string, fill: string, lineWidth: 1 | 2):
     priceFormat: { type: 'percent' },
     priceLineVisible: false,
   }
+}
+
+/** Puts every series on the `side` axis and shows only that axis; the other edge stays empty. */
+export function showSingleAxis(chart: IChartApi, side: AxisSide, series: ISeriesApi<SeriesType>[]) {
+  for (const s of series) s.applyOptions({ priceScaleId: side })
+  chart.priceScale(side).applyOptions({ visible: true })
+  chart.priceScale(oppositeSide(side)).applyOptions({ visible: false })
 }
