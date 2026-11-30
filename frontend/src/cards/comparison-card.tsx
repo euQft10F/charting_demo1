@@ -1,16 +1,15 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
-import { ComparisonChart } from '@/charts/lwc/comparison-chart'
+import { ComparisonChart } from '@/charts/comparison-chart'
 import { ChartCard } from '@/components/chart-card'
 import { LabelledCheckbox } from '@/components/labelled-checkbox'
 import { WindowFields } from '@/components/window-fields'
-import { useWindowForm } from '@/lib/window-form'
+import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import { cumulativeDifference } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
-import type { AxisSide } from '@/lib/axis-side'
-import type { DateRange } from '@/lib/window'
+import { useWindowForm } from '@/lib/window-form'
 
 interface ComparisonCardProps extends CardProps {
   /** Changes the shared Axis Side; only this card offers the control. */
@@ -18,9 +17,7 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { indices } = history
-  const available: DateRange = history
-  const { form, applied, range } = useWindowForm(available)
+  const { form, applied, range } = useWindowForm(history)
   const [rebased, setRebased] = useState(false)
   const [logScale, setLogScale] = useState(false)
 
@@ -35,7 +32,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       description="Levels of the Benchmark and Strategy over the Window, with their Cumulative Difference."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields control={form.control} indices={indices} />
+          <WindowFields control={form.control} indices={history.indices} />
           <LabelledCheckbox label="Rebase to 100" checked={rebased} onCheckedChange={setRebased} />
           <LabelledCheckbox label="Log scale" checked={logScale} onCheckedChange={setLogScale} />
           <LabelledCheckbox

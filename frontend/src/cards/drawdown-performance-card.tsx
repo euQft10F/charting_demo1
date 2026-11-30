@@ -1,11 +1,10 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
-import { BarChart } from '@/charts/echarts/bar-chart'
+import { BarChart } from '@/charts/bar-chart'
 import { ChartCard } from '@/components/chart-card'
 import { DEFAULT_PERIOD_COUNT, PeriodCountField } from '@/components/period-count-field'
 import { WindowFields } from '@/components/window-fields'
-import { toBarSeries } from '@/lib/bars'
 import { useDrawdownPerformance } from '@/lib/queries'
 import { useWindowForm } from '@/lib/window-form'
 
@@ -16,7 +15,6 @@ export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
   const performance = useDrawdownPerformance(applied.benchmark, applied.strategy, range, count)
 
   const data = performance.data
-  const bars = data && toBarSeries(data.series)
   const [benchmark, strategy] = data?.series ?? []
 
   return (
@@ -34,9 +32,7 @@ export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
       error={performance.error}
       emptyReason={data?.categories.length === 0 ? 'No Drawdown Periods in this Window.' : undefined}
     >
-      {data && bars && (
-        <BarChart categories={data.categories} series={bars} axisSide={axisSide} />
-      )}
+      {data && <BarChart categories={data.categories} series={data.series} axisSide={axisSide} />}
     </ChartCard>
   )
 }

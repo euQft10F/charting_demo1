@@ -8,7 +8,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lwc/shared'
+import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lightweight'
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
@@ -33,7 +33,7 @@ interface ComparisonChartProps {
   axisSide: AxisSide
 }
 
-/** Lightweight Charts renderer for the Comparison Chart: Levels plus the Cumulative Difference. */
+/** The Comparison Chart: Levels plus the Cumulative Difference. */
 export function ComparisonChart({
   dates,
   benchmark,
@@ -64,10 +64,10 @@ export function ComparisonChart({
     }
   }, [])
 
-  // Axis Side and log/linear only change options, so the zoom and Window are left alone.
+  // Axis Side and log/linear only change options, so the zoom and Window are left alone. This and
+  // the effects below run after the one above, so the handles always exist.
   useEffect(() => {
-    const h = handles.current
-    if (!h) return
+    const h = handles.current!
     const differenceSide = oppositeSide(axisSide)
     h.benchmark.applyOptions({ priceScaleId: axisSide })
     h.strategy.applyOptions({ priceScaleId: axisSide })
@@ -80,18 +80,18 @@ export function ComparisonChart({
 
   // One effect per series, so toggling Rebase only replaces the two Level series.
   useEffect(() => {
-    handles.current?.benchmark.setData(toData(dates, benchmark))
+    handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
   useEffect(() => {
-    handles.current?.strategy.setData(toData(dates, strategy))
+    handles.current!.strategy.setData(toData(dates, strategy))
   }, [dates, strategy])
   useEffect(() => {
-    handles.current?.difference.setData(toData(dates, difference))
+    handles.current!.difference.setData(toData(dates, difference))
   }, [dates, difference])
 
   // Refit the time axis only when the Window changes, not on Rebase.
   useEffect(() => {
-    handles.current?.chart.timeScale().fitContent()
+    handles.current!.chart.timeScale().fitContent()
   }, [dates])
 
   return <div ref={container} className="h-full w-full" />

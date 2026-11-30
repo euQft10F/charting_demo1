@@ -1,12 +1,11 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
-import { BarChart } from '@/charts/echarts/bar-chart'
+import { BarChart } from '@/charts/bar-chart'
 import { ChartCard } from '@/components/chart-card'
 import { SegmentedField } from '@/components/segmented-field'
 import { WindowFields } from '@/components/window-fields'
 import { RETURN_FREQUENCIES, type ReturnFrequency } from '@/lib/api'
-import { toBarSeries } from '@/lib/bars'
 import { usePerformanceBuckets } from '@/lib/queries'
 import { useWindowForm } from '@/lib/window-form'
 
@@ -22,7 +21,6 @@ export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
   })
 
   const data = buckets.data
-  const bars = data && toBarSeries(data.series)
   const [benchmark, strategy] = data?.series ?? []
 
   return (
@@ -38,13 +36,9 @@ export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
       legend={benchmark && strategy && { benchmark: benchmark.name, strategy: strategy.name }}
       isFetching={buckets.isFetching}
       error={buckets.error}
-      emptyReason={
-        data && data.categories.length === 0 ? 'Not enough data in this Window.' : undefined
-      }
+      emptyReason={data?.categories.length === 0 ? 'Not enough data in this Window.' : undefined}
     >
-      {data && bars && (
-        <BarChart categories={data.categories} series={bars} axisSide={axisSide} />
-      )}
+      {data && <BarChart categories={data.categories} series={data.series} axisSide={axisSide} />}
     </ChartCard>
   )
 }
