@@ -1,15 +1,8 @@
 import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import {
-  shadedAreaOptions,
-  showSingleAxis,
-  syncStrategyLines,
-  themedChartOptions,
-  toData,
-  type StrategyLines,
-  type StrategyValues,
-} from '@/charts/lightweight'
+import { shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import { StrategyLines, type StrategyValues } from '@/charts/strategy-lines'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
@@ -59,10 +52,14 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
     handles.current = {
       chart,
       benchmark: chart.addSeries(BaselineSeries, {
-        ...shadedAreaOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill, 2),
+        ...shadedAreaOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill),
         ...drawdownAutoscale,
       }),
-      strategies: new Map(),
+      strategies: new StrategyLines(chart, {
+        priceFormat: { type: 'percent' },
+        priceLineVisible: false,
+        ...drawdownAutoscale,
+      }),
     }
     return () => {
       chart.remove()
@@ -77,12 +74,12 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
 
   useEffect(() => {
     const h = handles.current!
-    const lines = syncStrategyLines(h.chart, h.strategies, dates, strategies, {
-      priceFormat: { type: 'percent' },
-      priceLineVisible: false,
-      ...drawdownAutoscale,
-    })
-    showSingleAxis(h.chart, axisSide, [h.benchmark, ...lines])
+    showSingleAxis(h.chart, axisSide, [h.benchmark])
+  }, [axisSide])
+
+  // Adding or removing a Strategy only adds or removes its own line.
+  useEffect(() => {
+    handles.current!.strategies.sync(dates, strategies, axisSide)
   }, [dates, strategies, axisSide])
 
   // Refit the time axis whenever the Window changes.

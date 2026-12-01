@@ -1,18 +1,15 @@
 import {
-  LineSeries,
   type BaselineSeriesPartialOptions,
   type ChartOptions,
   type DeepPartial,
   type IChartApi,
   type ISeriesApi,
-  type LineSeriesPartialOptions,
   type PriceScaleOptions,
   type SeriesType,
 } from 'lightweight-charts'
 
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
-import { CHART_THEME, strategyColor } from '@/lib/colors'
-import type { SlottedStrategy } from '@/lib/strategies'
+import { CHART_THEME } from '@/lib/colors'
 
 /** Lightweight Charts time-series data from parallel date and value arrays. */
 export const toData = (dates: string[], values: number[]) =>
@@ -37,7 +34,7 @@ export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): 
 }
 
 /** A percent-valued area hanging from the 0 line: one line colour, one flat fill, either side of 0. */
-export function shadedAreaOptions(line: string, fill: string, lineWidth: 1 | 2): BaselineSeriesPartialOptions {
+export function shadedAreaOptions(line: string, fill: string): BaselineSeriesPartialOptions {
   return {
     baseValue: { type: 'price', price: 0 },
     topLineColor: line,
@@ -46,47 +43,10 @@ export function shadedAreaOptions(line: string, fill: string, lineWidth: 1 | 2):
     bottomLineColor: line,
     bottomFillColor1: fill,
     bottomFillColor2: fill,
-    lineWidth,
+    lineWidth: 2,
     priceFormat: { type: 'percent' },
     priceLineVisible: false,
   }
-}
-
-/** A Strategy's values over the dates, drawn in its slot colour. */
-export type StrategyValues = SlottedStrategy & { values: number[] }
-
-/** One line per Strategy, by name, with the values it last drew. */
-export type StrategyLines = Map<string, { line: ISeriesApi<'Line'>; values: number[] }>
-
-/**
- * Keeps one line per Strategy: Strategies added since the last call get a line made with `options`,
- * removed ones lose theirs, and a line's data is only replaced when its values change. New lines are
- * added last, so they draw on top. Returns every line.
- */
-export function syncStrategyLines(
-  chart: IChartApi,
-  drawn: StrategyLines,
-  dates: string[],
-  strategies: StrategyValues[],
-  options: LineSeriesPartialOptions = {},
-): ISeriesApi<'Line'>[] {
-  const names = new Set(strategies.map((s) => s.name))
-  for (const [name, { line }] of drawn) {
-    if (names.has(name)) continue
-    chart.removeSeries(line)
-    drawn.delete(name)
-  }
-  for (const { name, slot, values } of strategies) {
-    let d = drawn.get(name)
-    if (!d) {
-      d = { line: chart.addSeries(LineSeries, { lineWidth: 2, ...options }), values: [] }
-      drawn.set(name, d)
-    }
-    d.line.applyOptions({ color: strategyColor(slot) })
-    if (d.values !== values) d.line.setData(toData(dates, values))
-    d.values = values
-  }
-  return [...drawn.values()].map((d) => d.line)
 }
 
 /** Puts every series on the `side` axis and shows only that axis; the other edge stays empty. */

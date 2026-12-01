@@ -11,7 +11,7 @@ interface ChartCardProps {
   description: string
   controls: ReactNode
   /** The legend: the Benchmark, then the Strategies in slot order, each in its slot colour. */
-  legend?: { benchmark?: string; strategies?: SlottedStrategy[]; extras?: { color: string; label: string }[] }
+  legend?: { benchmark?: string; strategies?: SlottedStrategy[] }
   isFetching: boolean
   error: Error | null
   /** Set when the Window holds too little data for this chart. */
@@ -52,7 +52,6 @@ export function ChartCard({
             {legend.strategies?.map((s) => (
               <LegendItem key={s.name} color={strategyColor(s.slot)} label={`${s.name} (Strategy)`} />
             ))}
-            {legend.extras?.map((e) => <LegendItem key={e.label} {...e} />)}
           </div>
         )}
         <div className="relative h-80">

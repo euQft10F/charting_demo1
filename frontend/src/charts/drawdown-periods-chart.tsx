@@ -11,7 +11,7 @@ import {
 import { useEffect, useRef } from 'react'
 
 import { showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategyLines, type StrategyLine } from '@/charts/strategy-lines'
+import { StrategyLines, type StrategyValues } from '@/charts/strategy-lines'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -72,7 +72,7 @@ interface DrawdownPeriodsChartProps {
   /** Benchmark Levels, rebased or raw. */
   benchmark: number[]
   /** The Strategies in slot order. */
-  strategies: StrategyLine[]
+  strategies: StrategyValues[]
   /** Drawdown Periods to shade, peak to trough. */
   periods: DrawdownPeriod[]
   axisSide: AxisSide

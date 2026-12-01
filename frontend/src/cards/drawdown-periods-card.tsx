@@ -20,7 +20,7 @@ export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
 
   const strategyNames = strategies.map((s) => s.name)
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
-  const strategyLines = shown && strategies.map((s, i) => ({ ...s, levels: shown.strategies[i] }))
+  const strategyLines = shown && strategies.map((s, i) => ({ ...s, values: shown.strategies[i] }))
   const periods = useDrawdownPeriods(applied.benchmark, range, count)
 
   return (
