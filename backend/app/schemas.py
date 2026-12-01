@@ -20,11 +20,14 @@ class LevelsResponse(BaseModel):
 
 
 class DrawdownsResponse(BaseModel):
-    """Drawdowns in %, at most 0, on the days of the Window; None for an Index not asked for."""
+    """Drawdowns in %, at most 0, on the days of the Window; one per Strategy, in request order.
+
+    The Benchmark is None when not asked for.
+    """
 
     dates: list[dt.date]
     benchmark: Series | None
-    strategy: Series | None
+    strategies: list[Series]
 
 
 class DrawdownPeriod(BaseModel):

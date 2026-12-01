@@ -1,52 +1,51 @@
-import {
-  BaselineSeries,
-  createChart,
-  type AutoscaleInfo,
-  type BaselineSeriesPartialOptions,
-  type IChartApi,
-  type ISeriesApi,
-} from 'lightweight-charts'
+import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import {
+  shadedAreaOptions,
+  showSingleAxis,
+  syncStrategyLines,
+  themedChartOptions,
+  toData,
+  type StrategyLines,
+  type StrategyValues,
+} from '@/charts/lightweight'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME, withOpacity } from '@/lib/colors'
+import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Baseline'>
-  strategy: ISeriesApi<'Baseline'>
+  strategies: StrategyLines
 }
 
 /**
- * Drawdowns are never above 0, so the area hangs from the 0 line and the Drawdown axis tops out at 0. A
- * Window with no Drawdown at all is flat at 0, and its axis runs from -1 so there is room below.
+ * Drawdowns are never above 0, so the Drawdown axis tops out at 0. A Window with no Drawdown at all is
+ * flat at 0, and its axis runs from -1 so there is room below.
  */
-function drawdownSeriesOptions(line: string, fill: string): BaselineSeriesPartialOptions {
-  return {
-    ...shadedAreaOptions(line, fill, 2),
-    autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
-      const info = original()
-      if (!info?.priceRange) return info
-      const minValue = info.priceRange.minValue < 0 ? info.priceRange.minValue : -1
-      return { ...info, priceRange: { minValue, maxValue: 0 } }
-    },
-  }
+const drawdownAutoscale = {
+  autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+    const info = original()
+    if (!info?.priceRange) return info
+    const minValue = info.priceRange.minValue < 0 ? info.priceRange.minValue : -1
+    return { ...info, priceRange: { minValue, maxValue: 0 } }
+  },
 }
 
 interface DrawdownChartProps {
   dates: string[]
   /** Benchmark Drawdown in %; undefined when no Benchmark is chosen. */
   benchmark?: number[]
-  /** Strategy Drawdown in %; undefined when no Strategy is chosen. */
-  strategy?: number[]
-  /** The Strategy's colour. */
-  strategyColor: string
+  /** Each Strategy's Drawdown in %, in slot order. */
+  strategies: StrategyValues[]
   axisSide: AxisSide
 }
 
-/** The Drawdown Chart: both Drawdowns, overlaid. */
-export function DrawdownChart({ dates, benchmark, strategy, strategyColor, axisSide }: DrawdownChartProps) {
+/**
+ * The Drawdown Chart: the Benchmark's Drawdown as a grey area hanging from the 0 line, overlaid by a
+ * line per Strategy so that up to five stay readable.
+ */
+export function DrawdownChart({ dates, benchmark, strategies, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
 
@@ -56,15 +55,14 @@ export function DrawdownChart({ dates, benchmark, strategy, strategyColor, axisS
       container.current!,
       themedChartOptions({ scaleMargins: { top: 0, bottom: 0.1 } }),
     )
-    // The Benchmark is added first, so the Strategy overlays it.
+    // The Benchmark is added first, so the Strategy lines overlay it.
     handles.current = {
       chart,
-      benchmark: chart.addSeries(
-        BaselineSeries,
-        drawdownSeriesOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill),
-      ),
-      // Coloured by the effect below.
-      strategy: chart.addSeries(BaselineSeries, drawdownSeriesOptions('transparent', 'transparent')),
+      benchmark: chart.addSeries(BaselineSeries, {
+        ...shadedAreaOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill, 2),
+        ...drawdownAutoscale,
+      }),
+      strategies: new Map(),
     }
     return () => {
       chart.remove()
@@ -74,22 +72,18 @@ export function DrawdownChart({ dates, benchmark, strategy, strategyColor, axisS
 
   // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
-    const h = handles.current!
-    showSingleAxis(h.chart, axisSide, [h.benchmark, h.strategy])
-  }, [axisSide])
-
-  useEffect(() => {
-    handles.current!.strategy.applyOptions(
-      drawdownSeriesOptions(strategyColor, withOpacity(strategyColor, CHART_THEME.strategyFillOpacity)),
-    )
-  }, [strategyColor])
-
-  useEffect(() => {
     handles.current!.benchmark.setData(benchmark ? toData(dates, benchmark) : [])
   }, [dates, benchmark])
+
   useEffect(() => {
-    handles.current!.strategy.setData(strategy ? toData(dates, strategy) : [])
-  }, [dates, strategy])
+    const h = handles.current!
+    const lines = syncStrategyLines(h.chart, h.strategies, dates, strategies, {
+      priceFormat: { type: 'percent' },
+      priceLineVisible: false,
+      ...drawdownAutoscale,
+    })
+    showSingleAxis(h.chart, axisSide, [h.benchmark, ...lines])
+  }, [dates, strategies, axisSide])
 
   // Refit the time axis whenever the Window changes.
   useEffect(() => {

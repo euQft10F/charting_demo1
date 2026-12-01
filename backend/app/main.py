@@ -30,6 +30,9 @@ app = FastAPI(title="Performance Charting", lifespan=lifespan)
 
 Dataset = Annotated[pd.DataFrame, Depends(get_dataset)]
 
+# The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
+MAX_STRATEGIES = 5
+
 
 @app.get("/api/indices")
 def list_indices(data: Dataset) -> IndicesResponse:
@@ -129,13 +132,10 @@ def drawdowns(
     data: Dataset,
     start: dt.date,
     end: dt.date,
+    strategy: Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)],
     benchmark: str | None = None,
-    strategy: str | None = None,
 ) -> DrawdownsResponse:
-    names = [n for n in (benchmark, strategy) if n]
-    if not names:
-        raise HTTPException(422, "Choose a Benchmark or a Strategy")
-    require_known(data, names)
+    require_known(data, [benchmark, *strategy] if benchmark else strategy)
     window = window_of(data, start, end)
 
     def drawdown_series(name: str) -> Series:
@@ -144,7 +144,7 @@ def drawdowns(
     return DrawdownsResponse(
         dates=[d.date() for d in window.index],
         benchmark=drawdown_series(benchmark) if benchmark else None,
-        strategy=drawdown_series(strategy) if strategy else None,
+        strategies=[drawdown_series(s) for s in strategy],
     )
 
 

@@ -46,8 +46,8 @@ export const drawdownsResponseSchema = z.object({
   dates: z.array(z.iso.date()),
   /** Null when no Benchmark was asked for. */
   benchmark: seriesSchema.nullable(),
-  /** Null when no Strategy was asked for. */
-  strategy: seriesSchema.nullable(),
+  /** One per Strategy, in request order. */
+  strategies: z.array(seriesSchema),
 })
 export type DrawdownsResponse = z.infer<typeof drawdownsResponseSchema>
 
@@ -81,15 +81,15 @@ export function fetchPerformanceBuckets(request: PerformanceBucketsRequest): Pro
   return getJson(`/api/performance-buckets?${params}`, barsResponseSchema)
 }
 
-/** Drawdowns over a range; an empty `benchmark` or `strategy` leaves that Index out. */
+/** Drawdowns over a range; an empty `benchmark` leaves the Benchmark out. */
 export function fetchDrawdowns(
   benchmark: string,
-  strategy: string,
+  strategies: string[],
   range: { start: string; end: string },
 ): Promise<DrawdownsResponse> {
   const params = new URLSearchParams({ ...range })
   if (benchmark) params.set('benchmark', benchmark)
-  if (strategy) params.set('strategy', strategy)
+  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/drawdowns?${params}`, drawdownsResponseSchema)
 }
 
