@@ -18,7 +18,7 @@ interface ComparisonCardProps extends CardProps {
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
   const { form, applied, strategies, range } = useWindowForm(history)
-  const [rebased, setRebased] = useState(false)
+  const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.

@@ -16,7 +16,7 @@ const NO_PERIODS: DrawdownPeriod[] = []
 export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
   const { form, applied, strategies, range } = useWindowForm(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
-  const [rebased, setRebased] = useState(false)
+  const [rebased, setRebased] = useState(true)
 
   const strategyNames = strategies.map((s) => s.name)
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
