@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 
 from app.buckets import BUCKET_LABELS, Frequency, bucket_means
 from app.data import get_dataset
+from app.drawdowns import deepest_drawdown_periods, drawdown
 from app.schemas import (
     BarsResponse,
     DrawdownPeriod,
@@ -56,31 +57,6 @@ def window_of(data: pd.DataFrame, start: dt.date, end: dt.date) -> pd.DataFrame:
     return data.loc[pd.Timestamp(start) : pd.Timestamp(end)]
 
 
-def drawdown(values: pd.Series) -> pd.Series:
-    """Drawdown in %: Level over its running maximum so far, minus 1."""
-    return (values / values.cummax() - 1) * 100
-
-
-def deepest_drawdown_periods(values: pd.Series, n: int) -> list[DrawdownPeriod]:
-    """Peak-to-trough spans of the n deepest Drawdown Episodes, in chronological order.
-
-    An episode starts at a peak, the last day at 0 Drawdown, and lasts while the Level stays below
-    it; an episode still under water on the last day counts.
-    """
-    dd = drawdown(values)
-    at_peak = dd == 0
-    underwater = dd[~at_peak]
-    if underwater.empty:
-        return []
-    peak_dates = dd.index[at_peak]
-    # Each day at 0 opens a new episode number, which the under-water days after it share.
-    episode = at_peak.cumsum()[underwater.index]
-    by_episode = underwater.groupby(episode)
-    deepest = by_episode.min().nsmallest(n).index.sort_values()
-    troughs = by_episode.idxmin()
-    return [DrawdownPeriod(start=peak_dates[e - 1].date(), end=troughs[e].date()) for e in deepest]
-
-
 @app.get("/api/drawdown-periods")
 def drawdown_periods(
     data: Dataset,
@@ -123,6 +99,7 @@ def drawdown_performance(
 
     return BarsResponse(
         categories=[period_label(p) for p in periods],
+        tooltip_titles=[f"{p.start} – {p.end}" for p in periods],
         series=[Series(name=name, values=period_returns(name)) for name in names],
     )
 

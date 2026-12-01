@@ -33,6 +33,7 @@ function categoryLabel(label: string) {
 interface TooltipItem {
   seriesName?: string
   axisValue?: string
+  dataIndex?: number
   value: unknown
   color?: unknown
 }
@@ -42,9 +43,10 @@ interface TooltipItem {
  * the content as an HTML string, so names are escaped; the Tailwind classes resolve because the
  * tooltip is rendered inside the page. Values always have two decimals, so they line up.
  */
-function tooltipHtml(params: unknown) {
+function tooltipHtml(titles: string[] | null | undefined, params: unknown) {
   const items = (Array.isArray(params) ? params : [params]) as TooltipItem[]
   if (!items.length) return ''
+  const title = titles?.[items[0].dataIndex ?? -1] ?? items[0].axisValue ?? ''
   const rows = items.map(
     (item) =>
       '<div class="flex items-center gap-2">' +
@@ -55,7 +57,7 @@ function tooltipHtml(params: unknown) {
   )
   return (
     '<div class="rounded-md border bg-card px-3 py-2 text-sm text-card-foreground shadow-md">' +
-    `<div class="mb-1 font-medium">${format.encodeHTML(items[0].axisValue ?? '')}</div>` +
+    `<div class="mb-1 font-medium">${format.encodeHTML(title)}</div>` +
     rows.join('') +
     '</div>'
   )
@@ -64,6 +66,8 @@ function tooltipHtml(params: unknown) {
 interface BarChartProps {
   /** One label per group of bars, left to right. */
   categories: string[]
+  /** What the tooltip calls each group instead of its label; absent to use the label. */
+  tooltipTitles?: string[] | null
   /** As the backend returns them: Benchmark first, then each Strategy, values as fractions. */
   series: BarsResponse['series']
   /** Each Strategy's colour, in the order of `series` after the Benchmark. */
@@ -73,7 +77,7 @@ interface BarChartProps {
 }
 
 /** Grouped bars in %, the Benchmark grey and each Strategy in its colour, with the categories as axis labels. */
-export function BarChart({ categories, series, strategyColors, axisSide }: BarChartProps) {
+export function BarChart({ categories, tooltipTitles, series, strategyColors, axisSide }: BarChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<ECharts>(null)
 
@@ -108,7 +112,7 @@ export function BarChart({ categories, series, strategyColors, axisSide }: BarCh
           borderWidth: 0,
           padding: 0,
           extraCssText: 'box-shadow: none;',
-          formatter: tooltipHtml,
+          formatter: (params: unknown) => tooltipHtml(tooltipTitles, params),
         },
         xAxis: {
           type: 'category',
@@ -148,7 +152,7 @@ export function BarChart({ categories, series, strategyColors, axisSide }: BarCh
       },
       { notMerge: true },
     )
-  }, [categories, series, strategyColors, axisSide])
+  }, [categories, tooltipTitles, series, strategyColors, axisSide])
 
   return <div ref={container} className="h-full w-full" />
 }

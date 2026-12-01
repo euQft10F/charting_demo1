@@ -48,3 +48,5 @@ class BarsResponse(BaseModel):
 
     categories: list[str]
     series: list[Series]
+    # A longer name for each category, shown on hover; the categories themselves when None.
+    tooltip_titles: list[str] | None = None
