@@ -23,16 +23,19 @@ import type { SlottedStrategy } from '@/lib/strategies'
 const LEVELS_PANE = 0
 const DIFFERENCE_PANE = 1
 
-/** Pane primitive tinting the whole pane, behind its series. */
-class PaneShade implements IPanePrimitive<Time> {
+/**
+ * Pane primitive thickening the separator above its pane: Lightweight Charts draws pane separators
+ * 1px wide, so this adds a 1px rule in the same colour just under it.
+ */
+class SeparatorRule implements IPanePrimitive<Time> {
   private readonly views = [
     {
-      zOrder: () => 'bottom' as const,
+      zOrder: () => 'top' as const,
       renderer: (): IPrimitivePaneRenderer => ({
         draw: (target) =>
-          target.useBitmapCoordinateSpace(({ context, bitmapSize }) => {
-            context.fillStyle = CHART_THEME.lowerPaneShade
-            context.fillRect(0, 0, bitmapSize.width, bitmapSize.height)
+          target.useBitmapCoordinateSpace(({ context, bitmapSize, verticalPixelRatio }) => {
+            context.fillStyle = CHART_THEME.paneSeparator
+            context.fillRect(0, 0, bitmapSize.width, Math.round(verticalPixelRatio))
           }),
       }),
     },
@@ -97,7 +100,7 @@ export function ComparisonChart({
     const differencePane = chart.addPane(true)
     chart.panes()[LEVELS_PANE].setStretchFactor(2)
     differencePane.setStretchFactor(1)
-    differencePane.attachPrimitive(new PaneShade())
+    differencePane.attachPrimitive(new SeparatorRule())
     // The Benchmark's series are added first, so the Strategies' draw on top of them.
     handles.current = {
       chart,
