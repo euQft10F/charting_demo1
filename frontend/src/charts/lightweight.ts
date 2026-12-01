@@ -35,7 +35,7 @@ export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): 
 }
 
 /** A Level or Drawdown line in `color`. */
-export const strategyLineOptions = (color: string): LineSeriesPartialOptions => ({ color, lineWidth: 2 })
+export const lineOptions = (color: string): LineSeriesPartialOptions => ({ color, lineWidth: 2 })
 
 /**
  * A percent-valued area hanging from the 0 line, either side of 0, outlined in `line`. Its fill is
@@ -63,9 +63,14 @@ export function shadedAreaOptions(line: string, fill: string, zeroFill = fill): 
 export const fadingAreaOptions = (color: string, line = color) =>
   shadedAreaOptions(line, withOpacity(color, 0.3), withOpacity(color, 0.02))
 
-/** Puts every series on the `side` axis and shows only that axis; the other edge stays empty. */
-export function showSingleAxis(chart: IChartApi, side: AxisSide, series: ISeriesApi<SeriesType>[]) {
+/** Puts every series on the `side` axis of `pane` and shows only that axis; the other edge stays empty. */
+export function showSingleAxis(
+  chart: IChartApi,
+  side: AxisSide,
+  series: ISeriesApi<SeriesType>[],
+  pane = 0,
+) {
   for (const s of series) s.applyOptions({ priceScaleId: side })
-  chart.priceScale(side).applyOptions({ visible: true })
-  chart.priceScale(oppositeSide(side)).applyOptions({ visible: false })
+  chart.priceScale(side, pane).applyOptions({ visible: true })
+  chart.priceScale(oppositeSide(side), pane).applyOptions({ visible: false })
 }

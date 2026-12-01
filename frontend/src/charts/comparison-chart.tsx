@@ -11,9 +11,9 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { fadingAreaOptions, strategyLineOptions, themedChartOptions, toData } from '@/charts/lightweight'
+import { fadingAreaOptions, lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import { StrategySeries } from '@/charts/strategy-series'
-import { oppositeSide, type AxisSide } from '@/lib/axis-side'
+import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import type { SlottedStrategy } from '@/lib/strategies'
 
@@ -82,8 +82,8 @@ export function ComparisonChart({
     // The Benchmark's line is added first, so the Strategies' draw on top of it.
     handles.current = {
       chart,
-      benchmark: chart.addSeries(LineSeries, strategyLineOptions(CHART_THEME.benchmark), LEVELS_PANE),
-      levels: new StrategySeries(chart, LineSeries, strategyLineOptions, LEVELS_PANE),
+      benchmark: chart.addSeries(LineSeries, lineOptions(CHART_THEME.benchmark), LEVELS_PANE),
+      levels: new StrategySeries(chart, LineSeries, lineOptions, LEVELS_PANE),
       difference: null,
     }
     return () => {
@@ -119,12 +119,8 @@ export function ComparisonChart({
   // Axis Side and log/linear only change options, so the zoom and Window are left alone.
   useEffect(() => {
     const h = handles.current!
-    h.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.difference?.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.chart.panes().forEach((_, pane) => {
-      h.chart.priceScale(axisSide, pane).applyOptions({ visible: true })
-      h.chart.priceScale(oppositeSide(axisSide), pane).applyOptions({ visible: false })
-    })
+    showSingleAxis(h.chart, axisSide, [h.benchmark], LEVELS_PANE)
+    if (h.difference) showSingleAxis(h.chart, axisSide, [h.difference.benchmark], DIFFERENCE_PANE)
     h.chart
       .priceScale(axisSide, LEVELS_PANE)
       .applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })

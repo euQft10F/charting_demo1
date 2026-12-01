@@ -17,19 +17,18 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { form, applied, strategies, range } = useWindowForm(history)
+  const { form, applied, strategies, strategyNames, range } = useWindowForm(history)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.
   const [reference, setReference] = useState<string | null>(null)
 
-  const strategyNames = strategies.map((s) => s.name)
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
 
   // A Reference Strategy that is no longer selected falls back to the Benchmark.
-  const found = reference === null ? -1 : strategyNames.indexOf(reference)
-  const referenceIndex = found === -1 ? null : found
+  const activeReference = reference !== null && strategyNames.includes(reference) ? reference : null
+  const referenceIndex = activeReference === null ? null : strategyNames.indexOf(activeReference)
   // Computed from `sliced`, not `shown`, so toggling Rebase leaves the Cumulative Differences untouched.
   const differences =
     sliced &&
@@ -55,7 +54,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
             <ReferenceField
               benchmark={sliced.benchmark.name}
               strategies={strategyNames}
-              value={referenceIndex === null ? null : reference}
+              value={activeReference}
               onChange={setReference}
               disabled={!showDifference}
             />
@@ -81,7 +80,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
           benchmarkDifference={differences.benchmark}
           strategies={strategyComparisons}
           showDifference={showDifference}
-          reference={referenceIndex === null ? sliced.benchmark.name : strategyNames[referenceIndex]}
+          reference={activeReference ?? sliced.benchmark.name}
           logScale={logScale}
           axisSide={axisSide}
         />

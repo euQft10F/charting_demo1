@@ -1,7 +1,7 @@
 import { BaselineSeries, LineSeries, type IChartApi } from 'lightweight-charts'
 import { describe, expect, it } from 'vitest'
 
-import { strategyLineOptions } from '@/charts/lightweight'
+import { lineOptions } from '@/charts/lightweight'
 import { StrategySeries } from '@/charts/strategy-series'
 import { strategyColor } from '@/lib/colors'
 
@@ -37,7 +37,7 @@ function fakeChart() {
 
 const dates = ['2024-01-02', '2024-01-03']
 
-const strategyLines = (chart: IChartApi) => new StrategySeries(chart, LineSeries, strategyLineOptions)
+const strategyLines = (chart: IChartApi) => new StrategySeries(chart, LineSeries, lineOptions)
 
 describe('StrategySeries', () => {
   it('draws one line per Strategy in its slot colour, on the given axis', () => {

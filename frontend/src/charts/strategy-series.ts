@@ -19,8 +19,11 @@ type ValueSeriesType = 'Line' | 'Baseline'
 
 /** One series per Strategy on a Lightweight Charts chart, kept in step with the selected Strategies. */
 export class StrategySeries<T extends ValueSeriesType> {
-  /** The series drawn for each Strategy, by name, with the values it last drew. */
-  private readonly drawn = new Map<string, { series: ISeriesApi<T>; values: number[] }>()
+  /** The series drawn for each Strategy, by name, with the slot, axis and values it last drew. */
+  private readonly drawn = new Map<
+    string,
+    { series: ISeriesApi<T>; slot?: number; axisSide?: AxisSide; values?: number[] }
+  >()
 
   private readonly chart: IChartApi
   private readonly definition: SeriesDefinition<T>
@@ -42,8 +45,8 @@ export class StrategySeries<T extends ValueSeriesType> {
 
   /**
    * Strategies added since the last call get a series, removed ones lose theirs; a series' data is
-   * only replaced when its values change. New series are added last, so they draw on top. Every
-   * series sits on the `axisSide` axis.
+   * only replaced when its values change, and its options only when its slot or axis does. New series
+   * are added last, so they draw on top. Every series sits on the `axisSide` axis.
    */
   sync(dates: string[], strategies: StrategyValues[], axisSide: AxisSide) {
     const names = new Set(strategies.map((s) => s.name))
@@ -55,10 +58,14 @@ export class StrategySeries<T extends ValueSeriesType> {
     for (const { name, slot, values } of strategies) {
       let drawn = this.drawn.get(name)
       if (!drawn) {
-        drawn = { series: this.chart.addSeries(this.definition, {}, this.pane), values: [] }
+        drawn = { series: this.chart.addSeries(this.definition, {}, this.pane) }
         this.drawn.set(name, drawn)
       }
-      drawn.series.applyOptions({ ...this.style(strategyColor(slot)), priceScaleId: axisSide })
+      if (drawn.slot !== slot || drawn.axisSide !== axisSide) {
+        drawn.series.applyOptions({ ...this.style(strategyColor(slot)), priceScaleId: axisSide })
+        drawn.slot = slot
+        drawn.axisSide = axisSide
+      }
       if (drawn.values !== values) drawn.series.setData(toData(dates, values) as SeriesDataItemTypeMap[T][])
       drawn.values = values
     }

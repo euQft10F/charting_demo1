@@ -10,7 +10,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { showSingleAxis, strategyLineOptions, themedChartOptions, toData } from '@/charts/lightweight'
+import { lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
@@ -91,14 +91,14 @@ export function DrawdownPeriodsChart({
 
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
-    const benchmarkSeries = chart.addSeries(LineSeries, { color: CHART_THEME.benchmark, lineWidth: 2 })
+    const benchmarkSeries = chart.addSeries(LineSeries, lineOptions(CHART_THEME.benchmark))
     const bands = new PeriodBands()
     benchmarkSeries.attachPrimitive(bands)
     handles.current = {
       chart,
       benchmark: benchmarkSeries,
       // Added after the Benchmark's line, so the Strategies' lines draw on top.
-      strategies: new StrategySeries(chart, LineSeries, strategyLineOptions),
+      strategies: new StrategySeries(chart, LineSeries, lineOptions),
       bands,
     }
     return () => {

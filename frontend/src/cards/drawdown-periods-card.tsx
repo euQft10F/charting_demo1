@@ -14,11 +14,10 @@ import { useWindowForm } from '@/lib/window-form'
 const NO_PERIODS: DrawdownPeriod[] = []
 
 export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
-  const { form, applied, strategies, range } = useWindowForm(history)
+  const { form, applied, strategies, strategyNames, range } = useWindowForm(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
   const [rebased, setRebased] = useState(true)
 
-  const strategyNames = strategies.map((s) => s.name)
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
   const strategyLines = shown && strategies.map((s, i) => ({ ...s, values: shown.strategies[i] }))
   const periods = useDrawdownPeriods(applied.benchmark, range, count)

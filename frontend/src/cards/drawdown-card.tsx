@@ -6,12 +6,10 @@ import { useWindowForm } from '@/lib/window-form'
 import { useDrawdowns } from '@/lib/queries'
 
 export function DrawdownCard({ history, axisSide }: CardProps) {
-  const { form, applied, strategies, range } = useWindowForm(history, { optionalBenchmark: true })
-  const drawdowns = useDrawdowns(
-    applied.benchmark,
-    strategies.map((s) => s.name),
-    range,
-  )
+  const { form, applied, strategies, strategyNames, range } = useWindowForm(history, {
+    optionalBenchmark: true,
+  })
+  const drawdowns = useDrawdowns(applied.benchmark, strategyNames, range)
   const data = drawdowns.data
   // Pairs each Drawdown series with its Strategy's slot. While a new selection loads, the previous
   // response stays on show, minus any Strategy no longer selected.
