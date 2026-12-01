@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { Maximize2, Minimize2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { CHART_THEME, strategyColor } from '@/lib/colors'
 import type { SlottedStrategy } from '@/lib/strategies'
@@ -30,6 +32,32 @@ export function ChartCard({
   emptyReason,
   children,
 }: ChartCardProps) {
+  const [expanded, setExpanded] = useState(false)
+  // The card leaves the page flow when expanded; a placeholder of its old height stops the page below
+  // it from jumping.
+  const placeholder = useRef<HTMLDivElement>(null)
+  const [collapsedHeight, setCollapsedHeight] = useState(0)
+
+  useEffect(() => {
+    if (!expanded) return
+    const closeOnEscape = (e: KeyboardEvent) => {
+      // Escape also closes the open dropdown of a control; leave that one to close first.
+      if (e.key === 'Escape' && !e.defaultPrevented) setExpanded(false)
+    }
+    const { overflow } = document.body.style
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = overflow
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [expanded])
+
+  const toggle = () => {
+    if (!expanded) setCollapsedHeight(placeholder.current!.offsetHeight)
+    setExpanded(!expanded)
+  }
+
   const message = error ? (
     <Message tone="error">Could not load chart: {error.message}</Message>
   ) : (
@@ -37,33 +65,50 @@ export function ChartCard({
   )
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {controls}
-        {legend && (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {legend.benchmark && (
-              <LegendItem color={CHART_THEME.benchmark} label={`${legend.benchmark} (Benchmark)`} />
-            )}
-            {legend.strategies?.map((s) => (
-              <LegendItem key={s.name} color={strategyColor(s.slot)} label={`${s.name} (Strategy)`} />
-            ))}
-          </div>
-        )}
-        <div className="relative h-80">
-          {message || children}
-          {isFetching && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60">
-              <Spinner className="size-8 text-primary" />
+    <div ref={placeholder} style={expanded ? { height: collapsedHeight } : undefined}>
+      <Card
+        className={cn(expanded && 'fixed inset-0 z-40 rounded-none ring-0')}
+        role={expanded ? 'dialog' : undefined}
+        aria-label={expanded ? title : undefined}
+      >
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+          <CardAction>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggle}
+              aria-label={expanded ? 'Exit full screen' : 'Full screen'}
+              title={expanded ? 'Exit full screen (Esc)' : 'Full screen'}
+            >
+              {expanded ? <Minimize2 /> : <Maximize2 />}
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className={cn('flex flex-col gap-4', expanded && 'min-h-0 flex-1')}>
+          {controls}
+          {legend && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {legend.benchmark && (
+                <LegendItem color={CHART_THEME.benchmark} label={`${legend.benchmark} (Benchmark)`} />
+              )}
+              {legend.strategies?.map((s) => (
+                <LegendItem key={s.name} color={strategyColor(s.slot)} label={`${s.name} (Strategy)`} />
+              ))}
             </div>
           )}
-        </div>
-      </CardContent>
-    </Card>
+          <div className={cn('relative', expanded ? 'min-h-0 flex-1' : 'h-80')}>
+            {message || children}
+            {isFetching && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60">
+                <Spinner className="size-8 text-primary" />
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
