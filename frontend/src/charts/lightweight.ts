@@ -38,27 +38,24 @@ export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): 
 export const strategyLineOptions = (color: string): LineSeriesPartialOptions => ({ color, lineWidth: 2 })
 
 /**
- * A percent-valued area hanging from the 0 line, in one line colour, either side of 0. Its fill is
- * `fill` at the far edge of the pane, fading to `zeroFill` at the 0 line (flat by default).
+ * A percent-valued area hanging from the 0 line in `color`, either side of 0. Its fill is strongest at
+ * the far edge of the pane and fades out towards 0, so overlapping areas stay readable.
  */
-export function shadedAreaOptions(line: string, fill: string, zeroFill = fill): BaselineSeriesPartialOptions {
+export function fadingAreaOptions(color: string): BaselineSeriesPartialOptions {
+  const [edge, zero] = [withOpacity(color, 0.3), withOpacity(color, 0.02)]
   return {
     baseValue: { type: 'price', price: 0 },
-    topLineColor: line,
-    topFillColor1: fill,
-    topFillColor2: zeroFill,
-    bottomLineColor: line,
-    bottomFillColor1: zeroFill,
-    bottomFillColor2: fill,
+    topLineColor: color,
+    topFillColor1: edge,
+    topFillColor2: zero,
+    bottomLineColor: color,
+    bottomFillColor1: zero,
+    bottomFillColor2: edge,
     lineWidth: 2,
     priceFormat: { type: 'percent' },
     priceLineVisible: false,
   }
 }
-
-/** A shaded area in `color` whose fill fades out towards the 0 line, so overlapping areas stay readable. */
-export const fadingAreaOptions = (color: string) =>
-  shadedAreaOptions(color, withOpacity(color, 0.3), withOpacity(color, 0.02))
 
 /** Puts every series on the `side` axis and shows only that axis; the other edge stays empty. */
 export function showSingleAxis(chart: IChartApi, side: AxisSide, series: ISeriesApi<SeriesType>[]) {

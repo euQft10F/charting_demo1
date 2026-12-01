@@ -1,7 +1,7 @@
 import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { fadingAreaOptions, shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import { fadingAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -35,8 +35,8 @@ interface DrawdownChartProps {
 }
 
 /**
- * The Drawdown Chart: the Benchmark's Drawdown as a grey area hanging from the 0 line, overlaid by an
- * area per Strategy in its slot colour, fading towards 0 so that up to five stay readable.
+ * The Drawdown Chart: the Drawdowns of the Benchmark, in grey, and of each Strategy, in its slot colour,
+ * as areas hanging from the 0 line that fade towards 0 so that up to five Strategies stay readable.
  */
 export function DrawdownChart({ dates, benchmark, strategies, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -52,7 +52,7 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
     handles.current = {
       chart,
       benchmark: chart.addSeries(BaselineSeries, {
-        ...shadedAreaOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill),
+        ...fadingAreaOptions(CHART_THEME.benchmark),
         ...drawdownAutoscale,
       }),
       strategies: new StrategySeries(chart, BaselineSeries, (color) => ({
