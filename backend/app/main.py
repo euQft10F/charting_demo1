@@ -104,12 +104,13 @@ def period_label(period: DrawdownPeriod) -> str:
 def drawdown_performance(
     data: Dataset,
     benchmark: str,
-    strategy: str,
+    strategy: Strategies,
     start: dt.date,
     end: dt.date,
     n: Annotated[int, Query(ge=1, le=10)] = 2,
 ) -> BarsResponse:
-    require_known(data, [benchmark, strategy])
+    names = [benchmark, *strategy]
+    require_known(data, names)
     window = window_of(data, start, end)
     periods = deepest_drawdown_periods(window[benchmark], n)
 
@@ -122,10 +123,7 @@ def drawdown_performance(
 
     return BarsResponse(
         categories=[period_label(p) for p in periods],
-        series=[
-            Series(name=benchmark, values=period_returns(benchmark)),
-            Series(name=strategy, values=period_returns(strategy)),
-        ],
+        series=[Series(name=name, values=period_returns(name)) for name in names],
     )
 
 

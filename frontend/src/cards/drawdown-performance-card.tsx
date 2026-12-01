@@ -7,36 +7,41 @@ import { DEFAULT_PERIOD_COUNT, PeriodCountField } from '@/components/period-coun
 import { WindowFields } from '@/components/window-fields'
 import { useDrawdownPerformance } from '@/lib/queries'
 import { strategyColor } from '@/lib/colors'
+import { withSlots } from '@/lib/strategies'
 import { useWindowForm } from '@/lib/window-form'
 
 export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
-  const { form, applied, strategies, range } = useWindowForm(history)
-  // Plots only the first Strategy, for now.
-  const [first] = strategies
+  const { form, applied, strategies, strategyNames, range } = useWindowForm(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
 
-  const performance = useDrawdownPerformance(applied.benchmark, first.name, range, count)
+  const performance = useDrawdownPerformance(applied.benchmark, strategyNames, range, count)
 
   const data = performance.data
-  const [benchmark, strategy] = data?.series ?? []
+  const [benchmark, ...returns] = data?.series ?? []
+  const bars = withSlots(strategies, returns)
 
   return (
     <ChartCard
       title="Drawdown Performance Chart"
-      description="Return of the Benchmark and first Strategy from the start to the end of each of the Benchmark's deepest Drawdown Periods."
+      description="Return of the Benchmark and each Strategy from the start to the end of each of the Benchmark's deepest Drawdown Periods."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <WindowFields control={form.control} indices={history.indices} />
           <PeriodCountField value={count} onChange={setCount} />
         </div>
       }
-      legend={benchmark && strategy && { benchmark: benchmark.name, strategies: [first] }}
+      legend={benchmark && { benchmark: benchmark.name, strategies: bars }}
       isFetching={performance.isFetching}
       error={performance.error}
       emptyReason={data?.categories.length === 0 ? 'No Drawdown Periods in this Window.' : undefined}
     >
       {data && (
-        <BarChart categories={data.categories} series={data.series} strategyColors={[strategyColor(first.slot)]} axisSide={axisSide} />
+        <BarChart
+          categories={data.categories}
+          series={[benchmark, ...bars]}
+          strategyColors={bars.map((s) => strategyColor(s.slot))}
+          axisSide={axisSide}
+        />
       )}
     </ChartCard>
   )
