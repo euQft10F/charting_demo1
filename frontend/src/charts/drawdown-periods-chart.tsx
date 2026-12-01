@@ -10,8 +10,8 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategyLines, type StrategyValues } from '@/charts/strategy-lines'
+import { showSingleAxis, strategyLineOptions, themedChartOptions, toData } from '@/charts/lightweight'
+import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -19,7 +19,7 @@ import { CHART_THEME } from '@/lib/colors'
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Line'>
-  strategies: StrategyLines
+  strategies: StrategySeries<'Line'>
   bands: PeriodBands
 }
 
@@ -98,7 +98,7 @@ export function DrawdownPeriodsChart({
       chart,
       benchmark: benchmarkSeries,
       // Added after the Benchmark's line, so the Strategies' lines draw on top.
-      strategies: new StrategyLines(chart),
+      strategies: new StrategySeries(chart, LineSeries, strategyLineOptions),
       bands,
     }
     return () => {

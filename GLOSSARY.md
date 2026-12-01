@@ -52,8 +52,12 @@ Whether the returns a chart ranks and averages are Daily, Weekly or Monthly Retu
 _Avoid_: Granularity, resolution, interval
 
 **Cumulative Difference**:
-The running sum, from the start of the Window, of a Strategy's Daily Return minus the Benchmark's Daily Return. Each Strategy has its own.
+The running sum, from the start of the Window, of an Index's Daily Return minus the Reference's Daily Return. Each Index other than the Reference has its own.
 _Avoid_: Relative return, excess return, spread
+
+**Reference**:
+The Index the Cumulative Differences are measured against: the Benchmark unless one of the Strategies is chosen.
+_Avoid_: Base, baseline
 
 **Drawdown**:
 The percentage by which an Index's Level sits below its highest Level so far within the Window. Each Index has its own Drawdown.
@@ -73,7 +77,7 @@ _Avoid_: Quintile, bin
 ## Charts
 
 **Comparison Chart**:
-The Levels of the Benchmark and Strategies over the Window, with each Strategy's Cumulative Difference.
+The Levels of the Benchmark and Strategies over the Window, with every other Index's Cumulative Difference against the Reference.
 
 **Drawdown Chart**:
 The Drawdowns of the Benchmark and Strategies overlaid.

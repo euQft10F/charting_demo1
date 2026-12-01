@@ -1,15 +1,15 @@
-import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { BaselineSeries, createChart, LineSeries, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategyLines, type StrategyValues } from '@/charts/strategy-lines'
+import { shadedAreaOptions, showSingleAxis, strategyLineOptions, themedChartOptions, toData } from '@/charts/lightweight'
+import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Baseline'>
-  strategies: StrategyLines
+  strategies: StrategySeries<'Line'>
 }
 
 /**
@@ -55,11 +55,12 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
         ...shadedAreaOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill),
         ...drawdownAutoscale,
       }),
-      strategies: new StrategyLines(chart, {
+      strategies: new StrategySeries(chart, LineSeries, (color) => ({
+        ...strategyLineOptions(color),
         priceFormat: { type: 'percent' },
         priceLineVisible: false,
         ...drawdownAutoscale,
-      }),
+      })),
     }
     return () => {
       chart.remove()

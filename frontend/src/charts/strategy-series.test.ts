@@ -1,11 +1,14 @@
-import type { IChartApi } from 'lightweight-charts'
+import { BaselineSeries, LineSeries, type IChartApi } from 'lightweight-charts'
 import { describe, expect, it } from 'vitest'
 
-import { StrategyLines } from '@/charts/strategy-lines'
+import { strategyLineOptions } from '@/charts/lightweight'
+import { StrategySeries } from '@/charts/strategy-series'
+import { strategyColor } from '@/lib/colors'
 
 /** A stand-in for a Lightweight Charts chart that records what each line was given. */
 function fakeChart() {
   const lines: {
+    type: unknown
     options: Record<string, unknown>
     pane?: number
     data: unknown[]
@@ -13,8 +16,8 @@ function fakeChart() {
     removed: boolean
   }[] = []
   const chart = {
-    addSeries: (_type: unknown, options: Record<string, unknown> = {}, pane?: number) => {
-      const line = { options: { ...options }, pane, data: [] as unknown[], setDataCalls: 0, removed: false }
+    addSeries: (type: unknown, options: Record<string, unknown> = {}, pane?: number) => {
+      const line = { type, options: { ...options }, pane, data: [] as unknown[], setDataCalls: 0, removed: false }
       lines.push(line)
       return {
         applyOptions: (o: Record<string, unknown>) => Object.assign(line.options, o),
@@ -34,10 +37,12 @@ function fakeChart() {
 
 const dates = ['2024-01-02', '2024-01-03']
 
-describe('StrategyLines', () => {
+const strategyLines = (chart: IChartApi) => new StrategySeries(chart, LineSeries, strategyLineOptions)
+
+describe('StrategySeries', () => {
   it('draws one line per Strategy in its slot colour, on the given axis', () => {
     const { chart, live } = fakeChart()
-    new StrategyLines(chart).sync(
+    strategyLines(chart).sync(
       dates,
       [
         { name: 'A', slot: 0, values: [100, 101] },
@@ -47,43 +52,43 @@ describe('StrategyLines', () => {
     )
 
     expect(live().map((l) => [l.options.color, l.options.priceScaleId, l.data])).toEqual([
-      ['#d0202e', 'left', [{ time: '2024-01-02', value: 100 }, { time: '2024-01-03', value: 101 }]],
-      ['#e8a000', 'left', [{ time: '2024-01-02', value: 100 }, { time: '2024-01-03', value: 99 }]],
+      [strategyColor(0), 'left', [{ time: '2024-01-02', value: 100 }, { time: '2024-01-03', value: 101 }]],
+      [strategyColor(2), 'left', [{ time: '2024-01-02', value: 100 }, { time: '2024-01-03', value: 99 }]],
     ])
   })
 
   it('removes only the line of a removed Strategy without redrawing the others', () => {
     const { chart, lines, live } = fakeChart()
-    const strategyLines = new StrategyLines(chart)
+    const series = strategyLines(chart)
     const a = { name: 'A', slot: 0, values: [100, 101] }
     const b = { name: 'B', slot: 1, values: [100, 102] }
-    strategyLines.sync(dates, [a, b], 'right')
+    series.sync(dates, [a, b], 'right')
 
-    strategyLines.sync(dates, [b], 'right')
+    series.sync(dates, [b], 'right')
 
     expect(lines).toHaveLength(2)
-    expect(live().map((l) => l.options.color)).toEqual(['#257de0'])
+    expect(live().map((l) => l.options.color)).toEqual([strategyColor(1)])
     expect(lines[1].setDataCalls).toBe(1)
   })
 
   it('adds a line for an added Strategy without redrawing the others', () => {
     const { chart, lines, live } = fakeChart()
-    const strategyLines = new StrategyLines(chart)
+    const series = strategyLines(chart)
     const a = { name: 'A', slot: 0, values: [100, 101] }
-    strategyLines.sync(dates, [a], 'right')
+    series.sync(dates, [a], 'right')
 
-    strategyLines.sync(dates, [a, { name: 'B', slot: 1, values: [100, 102] }], 'right')
+    series.sync(dates, [a, { name: 'B', slot: 1, values: [100, 102] }], 'right')
 
-    expect(live().map((l) => l.options.color)).toEqual(['#d0202e', '#257de0'])
+    expect(live().map((l) => l.options.color)).toEqual([strategyColor(0), strategyColor(1)])
     expect(lines[0].setDataCalls).toBe(1)
   })
 
   it('redraws a line whose values changed, and moves every line to a new axis', () => {
     const { chart, lines } = fakeChart()
-    const strategyLines = new StrategyLines(chart)
-    strategyLines.sync(dates, [{ name: 'A', slot: 0, values: [100, 101] }], 'right')
+    const series = strategyLines(chart)
+    series.sync(dates, [{ name: 'A', slot: 0, values: [100, 101] }], 'right')
 
-    strategyLines.sync(dates, [{ name: 'A', slot: 0, values: [50, 50.5] }], 'left')
+    series.sync(dates, [{ name: 'A', slot: 0, values: [50, 50.5] }], 'left')
 
     expect(lines).toHaveLength(1)
     expect(lines[0].options.priceScaleId).toBe('left')
@@ -93,14 +98,14 @@ describe('StrategyLines', () => {
     ])
   })
 
-  it('makes new lines with the given options, in the given pane', () => {
+  it('makes series of the given kind, in the given pane, styled from the slot colour', () => {
     const { chart, lines } = fakeChart()
-    new StrategyLines(chart, { priceLineVisible: false }, 1).sync(
+    new StrategySeries(chart, BaselineSeries, (color) => ({ topLineColor: color }), 1).sync(
       dates,
-      [{ name: 'A', slot: 0, values: [0, -1] }],
+      [{ name: 'A', slot: 3, values: [0, -1] }],
       'right',
     )
 
-    expect(lines[0]).toMatchObject({ pane: 1, options: { lineWidth: 2, priceLineVisible: false } })
+    expect(lines[0]).toMatchObject({ type: BaselineSeries, pane: 1, options: { topLineColor: strategyColor(3) } })
   })
 })
