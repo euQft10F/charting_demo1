@@ -166,12 +166,13 @@ def performance_buckets(
     end: dt.date,
     frequency: Frequency = "daily",
 ) -> BarsResponse:
-    require_known(data, [benchmark, *strategy])
+    names = [benchmark, *strategy]
+    require_known(data, names)
     window = window_of(data, start, end)
     means = bucket_means(window, benchmark, strategy, frequency)
     return BarsResponse(
         categories=BUCKET_LABELS if means[0] else [],
         series=[
-            Series(name=n, values=m) for n, m in zip([benchmark, *strategy], means, strict=True)
+            Series(name=name, values=values) for name, values in zip(names, means, strict=True)
         ],
     )

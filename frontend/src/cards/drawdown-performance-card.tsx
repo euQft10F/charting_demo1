@@ -35,7 +35,7 @@ export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
       error={performance.error}
       emptyReason={data?.categories.length === 0 ? 'No Drawdown Periods in this Window.' : undefined}
     >
-      {data && (
+      {data && benchmark && (
         <BarChart
           categories={data.categories}
           series={[benchmark, ...bars]}
