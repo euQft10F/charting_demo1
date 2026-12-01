@@ -16,29 +16,32 @@ PERIOD_CODE: dict[Frequency, str] = {"daily": "D", "weekly": "W", "monthly": "M"
 def bucket_means(
     window: pd.DataFrame,
     benchmark: str,
-    strategy: str,
+    strategies: list[str],
     frequency: Frequency = "daily",
-) -> tuple[list[float], list[float]]:
-    """Mean return of the Benchmark and of the Strategy in each Performance Bucket.
+) -> list[list[float]]:
+    """Mean return of the Benchmark and of each Strategy in each Performance Bucket.
 
     `window` holds the Levels of the days in the Window. The Levels used are the last one of each
     calendar period (day, week or month) plus the Window's first day, and a return runs from one
     of these Levels to the next, so the first and last periods can be partial. Returns are ranked
     by the Benchmark's (ties broken by date) and cut into five even groups, Worst first.
 
-    Returns the Benchmark means and the Strategy means, five values each, or two empty lists
-    when the Window holds fewer returns than buckets.
+    Returns the means of the Benchmark, then of each Strategy in the order given, five values each;
+    every list is empty when the Window holds fewer returns than buckets.
     """
+    names = [benchmark, *strategies]
+    empty: list[list[float]] = [[] for _ in names]
     if window.empty:
-        return [], []
-    pair = pd.DataFrame({"benchmark": window[benchmark], "strategy": window[strategy]})
+        return empty
+    # Positional columns, so a Strategy that is also the Benchmark (or repeated) keeps its own.
+    levels = window[names].set_axis(range(len(names)), axis=1)
     periods = pd.DatetimeIndex(window.index).to_period(PERIOD_CODE[frequency])
     last_of_period = np.append(periods[1:] != periods[:-1], True)
     first_day = np.arange(len(window)) == 0
-    returns = pair[last_of_period | first_day].pct_change().dropna()
+    returns = levels[last_of_period | first_day].pct_change().dropna()
     if len(returns) < len(BUCKET_LABELS):
-        return [], []
-    ranks = returns["benchmark"].rank(method="first")
+        return empty
+    ranks = returns[0].rank(method="first")
     bucket = ((ranks - 1) * len(BUCKET_LABELS) // len(returns)).astype(int)
     means = returns.groupby(bucket).mean()
-    return means["benchmark"].tolist(), means["strategy"].tolist()
+    return [means[c].tolist() for c in means.columns]

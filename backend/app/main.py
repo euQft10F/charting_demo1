@@ -32,6 +32,8 @@ Dataset = Annotated[pd.DataFrame, Depends(get_dataset)]
 
 # The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
 MAX_STRATEGIES = 5
+# The Strategies a chart compares, as a repeated `strategy` query parameter.
+Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)]
 
 
 @app.get("/api/indices")
@@ -132,7 +134,7 @@ def drawdowns(
     data: Dataset,
     start: dt.date,
     end: dt.date,
-    strategy: Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)],
+    strategy: Strategies,
     benchmark: str | None = None,
 ) -> DrawdownsResponse:
     require_known(data, [benchmark, *strategy] if benchmark else strategy)
@@ -161,18 +163,17 @@ def levels(data: Dataset, names: Annotated[list[str], Query()]) -> LevelsRespons
 def performance_buckets(
     data: Dataset,
     benchmark: str,
-    strategy: str,
+    strategy: Strategies,
     start: dt.date,
     end: dt.date,
     frequency: Frequency = "daily",
 ) -> BarsResponse:
-    require_known(data, [benchmark, strategy])
+    require_known(data, [benchmark, *strategy])
     window = window_of(data, start, end)
-    benchmark_means, strategy_means = bucket_means(window, benchmark, strategy, frequency)
+    means = bucket_means(window, benchmark, strategy, frequency)
     return BarsResponse(
-        categories=BUCKET_LABELS if benchmark_means else [],
+        categories=BUCKET_LABELS if means[0] else [],
         series=[
-            Series(name=benchmark, values=benchmark_means),
-            Series(name=strategy, values=strategy_means),
+            Series(name=n, values=m) for n, m in zip([benchmark, *strategy], means, strict=True)
         ],
     )

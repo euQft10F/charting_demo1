@@ -34,7 +34,8 @@ export type ReturnFrequency = (typeof RETURN_FREQUENCIES)[number]
 
 export interface PerformanceBucketsRequest {
   benchmark: string
-  strategy: string
+  /** 1 to 5; the response has one series per Strategy, after the Benchmark's, in this order. */
+  strategies: string[]
   /** ISO dates, inclusive. */
   start: string
   end: string
@@ -76,8 +77,9 @@ export function fetchLevels(names: string[]): Promise<LevelsResponse> {
   return getJson(`/api/levels?${params}`, levelsResponseSchema)
 }
 
-export function fetchPerformanceBuckets(request: PerformanceBucketsRequest): Promise<BarsResponse> {
-  const params = new URLSearchParams({ ...request })
+export function fetchPerformanceBuckets({ strategies, ...rest }: PerformanceBucketsRequest): Promise<BarsResponse> {
+  const params = new URLSearchParams({ ...rest })
+  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/performance-buckets?${params}`, barsResponseSchema)
 }
 

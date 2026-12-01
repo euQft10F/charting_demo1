@@ -10,9 +10,10 @@ ClientFor = Callable[[pd.DataFrame], TestClient]
 
 
 def period_levels(
-    index: pd.DatetimeIndex, period: str, benchmark: list[float], strategy: list[float]
+    index: pd.DatetimeIndex, period: str, benchmark: list[float], *strategies: list[float]
 ) -> pd.DataFrame:
-    """Index A and B whose last Level of each calendar period compounds the given returns.
+    """Index A (the Benchmark), then B, C, ... (the Strategies), whose last Level of each calendar
+    period compounds the given returns.
 
     Every other day sits 50% above the previous period's last Level, so the path inside a
     period is wild: only the period-end Levels can produce the expected Weekly or Monthly Returns.
@@ -30,7 +31,10 @@ def period_levels(
             for i, p in enumerate(periods)
         ]
 
-    return pd.DataFrame({"Index A": levels(benchmark), "Index B": levels(strategy)}, index=index)
+    return pd.DataFrame(
+        {f"Index {chr(ord('A') + i)}": levels(r) for i, r in enumerate([benchmark, *strategies])},
+        index=index,
+    )
 
 
 def test_weekly_returns_run_between_the_last_levels_of_consecutive_weeks(
@@ -68,6 +72,54 @@ def test_monthly_returns_run_between_the_last_levels_of_consecutive_months(
 
     assert body["series"][0]["values"] == pytest.approx([-0.05, -0.02, 0.01, 0.03, 0.04])
     assert body["series"][1]["values"] == pytest.approx([-0.01, 0.02, 0.05, 0.0, -0.03])
+
+
+def test_several_strategies_share_the_benchmarks_weekly_buckets(client_for: ClientFor) -> None:
+    # The weeks above, with a second Strategy at -1%, +2%, +3%, -4%, +5%: in the Benchmark's
+    # bucket order (weeks 4, 2, 5, 1, 3) that gives -4%, +2%, +5%, -1%, +3%.
+    index = pd.bdate_range("2024-01-05", "2024-02-09")
+    client = client_for(
+        period_levels(
+            index,
+            "W",
+            [0.02, -0.01, 0.05, -0.03, 0.00],
+            [0.04, 0.01, -0.02, 0.03, 0.06],
+            [-0.01, 0.02, 0.03, -0.04, 0.05],
+        )
+    )
+    window = {"frequency": "weekly", "start": "2024-01-05", "end": "2024-02-09"}
+
+    body = get_buckets(client, strategy=["Index B", "Index C"], **window)
+
+    assert [s["name"] for s in body["series"]] == ["Index A", "Index B", "Index C"]
+    assert body["series"][2]["values"] == pytest.approx([-0.04, 0.02, 0.05, -0.01, 0.03])
+    for strategy in body["series"][1:]:
+        alone = get_buckets(client, strategy=strategy["name"], **window)
+        assert alone["series"][1] == strategy
+
+
+def test_several_strategies_share_the_benchmarks_monthly_buckets(client_for: ClientFor) -> None:
+    # The months above, with a second Strategy at +3%, -2%, +1%, +4%, -5%: in the Benchmark's
+    # bucket order (months 4, 1, 3, 5, 2) that gives +4%, +3%, +1%, -5%, -2%.
+    index = pd.bdate_range("2024-01-31", "2024-06-28")
+    client = client_for(
+        period_levels(
+            index,
+            "M",
+            [-0.02, 0.04, 0.01, -0.05, 0.03],
+            [0.02, -0.03, 0.05, -0.01, 0.00],
+            [0.03, -0.02, 0.01, 0.04, -0.05],
+        )
+    )
+    window = {"frequency": "monthly", "start": "2024-01-31", "end": "2024-06-28"}
+
+    body = get_buckets(client, strategy=["Index C", "Index B"], **window)
+
+    assert [s["name"] for s in body["series"]] == ["Index A", "Index C", "Index B"]
+    assert body["series"][1]["values"] == pytest.approx([0.04, 0.03, 0.01, -0.05, -0.02])
+    for strategy in body["series"][1:]:
+        alone = get_buckets(client, strategy=strategy["name"], **window)
+        assert alone["series"][1] == strategy
 
 
 def test_first_period_is_cut_off_at_the_start_of_the_window(client_for: ClientFor) -> None:

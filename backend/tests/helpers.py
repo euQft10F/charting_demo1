@@ -10,8 +10,10 @@ def levels_from(returns: list[float]) -> list[float]:
     return levels
 
 
-def request_buckets(client: TestClient, **overrides: str) -> Response:
-    """Ask for Performance Buckets of hand-built Index A and B, over 2024-01-01 to 2024-01-15."""
+def request_buckets(client: TestClient, **overrides: str | list[str]) -> Response:
+    """Ask for Performance Buckets of hand-built Index A and B, over 2024-01-01 to 2024-01-15.
+
+    A list of `strategy` names asks for several Strategies."""
     params = {
         "benchmark": "Index A",
         "strategy": "Index B",
@@ -22,7 +24,7 @@ def request_buckets(client: TestClient, **overrides: str) -> Response:
     return client.get("/api/performance-buckets", params=params)
 
 
-def get_buckets(client: TestClient, **overrides: str) -> dict:
+def get_buckets(client: TestClient, **overrides: str | list[str]) -> dict:
     res = request_buckets(client, **overrides)
     assert res.status_code == 200
     return res.json()

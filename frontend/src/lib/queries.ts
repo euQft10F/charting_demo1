@@ -13,7 +13,7 @@ import {
 import { rebase } from '@/lib/comparison'
 import { sliceLevels, type DateRange, type IndexLevels } from '@/lib/window'
 
-/** Performance Bucket means for a Benchmark, Strategy and resolved Window; computed by the backend. */
+/** Performance Bucket means for a Benchmark, its Strategies and a resolved Window; computed by the backend. */
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
   return useQuery({
     queryKey: ['performance-buckets', request],

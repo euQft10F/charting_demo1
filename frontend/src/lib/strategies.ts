@@ -30,6 +30,21 @@ export function selectedStrategies(slots: StrategySlots): SlottedStrategy[] {
   return slots.flatMap((name, slot) => (name === null ? [] : [{ name, slot }]))
 }
 
+/**
+ * Pairs each of a response's Strategy series with the slot of the selected Strategy of that name,
+ * dropping any no longer selected: while a new selection loads, the previous response stays on show.
+ */
+export function withSlots<T extends { name: string }>(
+  strategies: SlottedStrategy[],
+  series: T[],
+): (T & { slot: number })[] {
+  const slots = new Map(strategies.map((s) => [s.name, s.slot]))
+  return series.flatMap((item) => {
+    const slot = slots.get(item.name)
+    return slot === undefined ? [] : [{ ...item, slot }]
+  })
+}
+
 /** A Benchmark and the Strategies compared against it. */
 export interface IndexSelection {
   benchmark: string

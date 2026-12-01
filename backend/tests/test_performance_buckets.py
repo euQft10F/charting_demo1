@@ -13,6 +13,10 @@ from tests.helpers import get_buckets, levels_from, request_buckets
 #   Best   Benchmark +4%, +5%   Strategy +3%, +8%   -> means +4.5%, +5.5%
 BENCHMARK_RETURNS = [-0.04, 0.02, -0.01, 0.05, 0.00, -0.03, 0.01, 0.03, -0.02, 0.04]
 STRATEGY_RETURNS = [-0.06, 0.01, 0.00, 0.08, 0.02, -0.02, 0.00, 0.02, -0.04, 0.03]
+# A second Strategy on the same days, bucketed by the same Benchmark ranks:
+#   Worst +1%, +2% -> +1.5%   2 +1%, +3% -> +2.0%   3 -1%, +4% -> +1.5%
+#   4     -2%, -3% -> -2.5%   Best 0%, 0% -> 0%
+SECOND_STRATEGY_RETURNS = [0.01, -0.02, 0.03, 0.00, -0.01, 0.02, 0.04, -0.03, 0.01, 0.00]
 
 
 @pytest.fixture
@@ -22,6 +26,7 @@ def dataset() -> pd.DataFrame:
         {
             "Index A": levels_from(BENCHMARK_RETURNS),
             "Index B": levels_from(STRATEGY_RETURNS),
+            "Index C": levels_from(SECOND_STRATEGY_RETURNS),
         },
         index=pd.bdate_range("2024-01-01", periods=11),
     )
@@ -36,6 +41,17 @@ def test_returns_mean_daily_return_of_each_index_in_each_performance_bucket(
     assert [s["name"] for s in body["series"]] == ["Index A", "Index B"]
     assert body["series"][0]["values"] == pytest.approx([-0.035, -0.015, 0.005, 0.025, 0.045])
     assert body["series"][1]["values"] == pytest.approx([-0.04, -0.02, 0.01, 0.015, 0.055])
+
+
+def test_several_strategies_each_get_their_mean_daily_return_in_request_order(
+    client: TestClient,
+) -> None:
+    body = get_buckets(client, strategy=["Index C", "Index B"])
+
+    assert [s["name"] for s in body["series"]] == ["Index A", "Index C", "Index B"]
+    assert body["series"][0]["values"] == pytest.approx([-0.035, -0.015, 0.005, 0.025, 0.045])
+    assert body["series"][1]["values"] == pytest.approx([0.015, 0.02, 0.015, -0.025, 0.0])
+    assert body["series"][2]["values"] == pytest.approx([-0.04, -0.02, 0.01, 0.015, 0.055])
 
 
 def test_only_ranks_days_inside_the_window(client: TestClient) -> None:
@@ -62,6 +78,18 @@ def test_unknown_index_is_rejected(client: TestClient) -> None:
     res = request_buckets(client, strategy="Nope")
 
     assert res.status_code == 404
+
+
+def test_an_unknown_index_among_several_strategies_is_rejected(client: TestClient) -> None:
+    res = request_buckets(client, strategy=["Index B", "Nope"])
+
+    assert res.status_code == 404
+
+
+def test_needs_one_to_five_strategies(client: TestClient) -> None:
+    assert request_buckets(client, strategy=[]).status_code == 422
+    assert request_buckets(client, strategy=["Index B"] * 5).status_code == 200
+    assert request_buckets(client, strategy=["Index B"] * 6).status_code == 422
 
 
 def test_same_index_as_benchmark_and_strategy_has_identical_series(client: TestClient) -> None:
