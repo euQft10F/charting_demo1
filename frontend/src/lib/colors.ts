@@ -17,8 +17,6 @@ export const CHART_THEME = {
   background: '#ffffff',
   text: TEXT,
   grid: '#eeeeee',
-  /** The line between a chart's panes: the text colour, faded, darker than the grid so the panes read apart. */
-  paneSeparator: withOpacity(TEXT, 0.7),
   /** The bar charts' 0 line: the text colour, faded so it reads as an axis rather than data. */
   zeroLine: withOpacity(TEXT, 0.4),
 }
