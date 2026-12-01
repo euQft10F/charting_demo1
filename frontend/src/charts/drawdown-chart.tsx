@@ -1,7 +1,7 @@
-import { BaselineSeries, createChart, LineSeries, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { shadedAreaOptions, showSingleAxis, strategyLineOptions, themedChartOptions, toData } from '@/charts/lightweight'
+import { fadingAreaOptions, shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -9,7 +9,7 @@ import { CHART_THEME } from '@/lib/colors'
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Baseline'>
-  strategies: StrategySeries<'Line'>
+  strategies: StrategySeries<'Baseline'>
 }
 
 /**
@@ -35,8 +35,8 @@ interface DrawdownChartProps {
 }
 
 /**
- * The Drawdown Chart: the Benchmark's Drawdown as a grey area hanging from the 0 line, overlaid by a
- * line per Strategy so that up to five stay readable.
+ * The Drawdown Chart: the Benchmark's Drawdown as a grey area hanging from the 0 line, overlaid by an
+ * area per Strategy in its slot colour, fading towards 0 so that up to five stay readable.
  */
 export function DrawdownChart({ dates, benchmark, strategies, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -48,17 +48,15 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
       container.current!,
       themedChartOptions({ scaleMargins: { top: 0, bottom: 0.1 } }),
     )
-    // The Benchmark is added first, so the Strategy lines overlay it.
+    // The Benchmark is added first, so the Strategies' areas overlay it.
     handles.current = {
       chart,
       benchmark: chart.addSeries(BaselineSeries, {
         ...shadedAreaOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill),
         ...drawdownAutoscale,
       }),
-      strategies: new StrategySeries(chart, LineSeries, (color) => ({
-        ...strategyLineOptions(color),
-        priceFormat: { type: 'percent' },
-        priceLineVisible: false,
+      strategies: new StrategySeries(chart, BaselineSeries, (color) => ({
+        ...fadingAreaOptions(color),
         ...drawdownAutoscale,
       })),
     }
