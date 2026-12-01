@@ -22,13 +22,11 @@ interface StrategiesFieldProps {
   indices: string[]
   slots: StrategySlots
   onChange: (slots: StrategySlots) => void
-  /** Whether the last Strategy may be deselected too (when the Benchmark alone is a valid choice). */
-  allowNone: boolean
   invalid: boolean
 }
 
 /** Multi-select dropdown of one to five Strategies, each marked with its slot colour. */
-export function StrategiesField({ id, indices, slots, onChange, allowNone, invalid }: StrategiesFieldProps) {
+export function StrategiesField({ id, indices, slots, onChange, invalid }: StrategiesFieldProps) {
   const selected = selectedStrategies(slots)
   const full = selected.length >= MAX_STRATEGIES
   const slotOf = (name: string) => selected.find((s) => s.name === name)?.slot
@@ -60,7 +58,7 @@ export function StrategiesField({ id, indices, slots, onChange, allowNone, inval
         {indices.map((name) => {
           const slot = slotOf(name)
           const checked = slot !== undefined
-          const isLast = checked && selected.length === 1 && !allowNone
+          const isLast = checked && selected.length === 1
           return (
             <DropdownMenuCheckboxItem
               key={name}

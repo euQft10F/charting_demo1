@@ -13,11 +13,8 @@ import type { WindowValues } from '@/lib/window-form'
 interface WindowFieldsProps<T extends FieldValues & WindowValues> {
   control: Control<T>
   indices: string[]
-  /**
-   * Offer "None" for the Benchmark, which the form stores as an empty string, and let every Strategy
-   * be deselected while a Benchmark is chosen.
-   */
-  optionalIndices?: boolean
+  /** Offer "None" for the Benchmark, which the form stores as an empty string. */
+  optionalBenchmark?: boolean
 }
 
 /** Select items can't have an empty value, so a "None" Benchmark travels as this stand-in. */
@@ -26,7 +23,7 @@ const NONE = '__none__'
 export function WindowFields<T extends FieldValues & WindowValues>({
   control,
   indices,
-  optionalIndices = false,
+  optionalBenchmark = false,
 }: WindowFieldsProps<T>) {
   const name = (n: keyof WindowValues) => n as Path<T>
   const preset = useWatch({ control, name: name('preset') })
@@ -53,7 +50,7 @@ export function WindowFields<T extends FieldValues & WindowValues>({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {optionalIndices && <SelectItem value={NONE}>None</SelectItem>}
+            {optionalBenchmark && <SelectItem value={NONE}>None</SelectItem>}
             {indices.map((i) => (
               <SelectItem key={i} value={i}>
                 {i}
@@ -70,7 +67,6 @@ export function WindowFields<T extends FieldValues & WindowValues>({
           indices={indices.filter((i) => i !== selection.benchmark)}
           slots={selection.strategies}
           onChange={strategies.field.onChange}
-          allowNone={optionalIndices && !!selection.benchmark}
           invalid={strategies.fieldState.invalid}
         />
         <FieldError errors={[strategies.fieldState.error]} />

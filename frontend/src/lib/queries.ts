@@ -77,11 +77,11 @@ export function useWindowLevels(benchmark: string, strategies: string[], range: 
   return { levels, sliced, shown }
 }
 
-/** Drawdowns of the Benchmark and Strategy over a Window; the backend calculates them. */
-export function useDrawdowns(benchmark: string, strategy: string, range: DateRange) {
+/** Drawdowns of the Benchmark and Strategies over a Window; the backend calculates them. */
+export function useDrawdowns(benchmark: string, strategies: string[], range: DateRange) {
   return useQuery({
-    queryKey: ['drawdowns', benchmark, strategy, range.start, range.end],
-    queryFn: () => fetchDrawdowns(benchmark, strategy, range),
+    queryKey: ['drawdowns', benchmark, strategies, range.start, range.end],
+    queryFn: () => fetchDrawdowns(benchmark, strategies, range),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })

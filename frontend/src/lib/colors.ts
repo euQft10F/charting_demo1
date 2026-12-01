@@ -11,10 +11,8 @@ export const CHART_THEME = {
    */
   strategies: ['#d0202e', '#257de0', '#e8a000', '#00a088', '#7a3fd0'],
   benchmark: BENCHMARK,
-  /** Drawdown Chart areas: the Benchmark grey, see-through so the Strategy can overlay it. */
+  /** Drawdown Chart Benchmark area: the Benchmark grey, see-through so the Strategy lines stand out on it. */
   benchmarkFill: withOpacity(BENCHMARK, 0.4),
-  /** How see-through a Strategy's Drawdown Chart area is. */
-  strategyFillOpacity: 0.3,
   /** Drawdown Periods Chart bands: the Benchmark grey, light enough to sit behind the Level lines. */
   periodBand: withOpacity(BENCHMARK, 0.22),
   /** Cumulative Difference: shaded area, so kept light enough to sit behind the Level lines. */

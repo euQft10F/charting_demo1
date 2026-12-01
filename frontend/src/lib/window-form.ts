@@ -69,16 +69,11 @@ export function useAppliedValues<S extends z.ZodType>(schema: S, values: unknown
  * The Benchmark, Strategies and Window form every chart card starts from: the form itself, the last
  * valid selection, that selection's Strategies in slot order, and its Window resolved to concrete dates.
  *
- * With `optionalIndices`, the Benchmark may be None or the Strategies empty, but not both.
+ * With `optionalBenchmark`, the Benchmark may be None, stored as an empty string.
  */
-export function useWindowForm(available: DateRange, { optionalIndices = false } = {}) {
-  const shape = optionalIndices ? { ...windowShape, benchmark: z.string(), strategies: strategySlots } : windowShape
-  const schema = z.object(shape).superRefine((v, ctx) => {
-    refineWindow(available)(v, ctx)
-    if (optionalIndices && !v.benchmark && v.strategies.every((s) => s === null)) {
-      ctx.addIssue({ code: 'custom', path: ['strategies'], message: 'Choose a Benchmark or a Strategy' })
-    }
-  })
+export function useWindowForm(available: DateRange, { optionalBenchmark = false } = {}) {
+  const shape = optionalBenchmark ? { ...windowShape, benchmark: z.string() } : windowShape
+  const schema = z.object(shape).superRefine(refineWindow(available))
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: defaultWindowValues(available),
