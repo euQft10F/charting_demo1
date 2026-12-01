@@ -26,7 +26,7 @@ const drawdownAutoscale = {
 }
 
 /** Every Drawdown is outlined in its colour made see-through, so the outlines don't crowd the areas. */
-const outline = (color: string) => withOpacity(color, 0.7)
+const outline = (color: string) => withOpacity(color, 0.85)
 
 interface DrawdownChartProps {
   dates: string[]
