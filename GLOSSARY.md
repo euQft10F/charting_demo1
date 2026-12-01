@@ -1,6 +1,6 @@
 # Performance Charting
 
-Comparing the performance of two financial indices over a chosen time window, through a fixed set of analytical charts.
+Comparing the performance of one or more Strategies against a Benchmark over a chosen time window, through a fixed set of analytical charts.
 
 ## Series
 
@@ -13,7 +13,7 @@ The Index that performance is judged against; its drawdowns and returns define p
 _Avoid_: Reference, base, index A
 
 **Strategy**:
-The Index being evaluated against the Benchmark. Always shown in the accent red.
+An Index being evaluated against the Benchmark. A chart compares one to five Strategies, each a different Index from the Benchmark and from each other. Each Strategy keeps one colour for as long as it stays selected; removing another Strategy never changes it.
 _Avoid_: Portfolio, comparison, index B
 
 **Level**:
@@ -33,7 +33,7 @@ How far a preset Window reaches back in calendar time from the latest date: 1W i
 A Window with a user-chosen start and end date.
 
 **Rebase**:
-Rescaling both Indices so their Level equals 100 on the first day of the Window.
+Rescaling every Index on the chart so their Level equals 100 on the first day of the Window.
 _Avoid_: Normalise
 
 ## Measures
@@ -52,7 +52,7 @@ Whether the returns a chart ranks and averages are Daily, Weekly or Monthly Retu
 _Avoid_: Granularity, resolution, interval
 
 **Cumulative Difference**:
-The running sum, from the start of the Window, of the Strategy's Daily Return minus the Benchmark's Daily Return.
+The running sum, from the start of the Window, of a Strategy's Daily Return minus the Benchmark's Daily Return. Each Strategy has its own.
 _Avoid_: Relative return, excess return, spread
 
 **Drawdown**:
@@ -73,13 +73,13 @@ _Avoid_: Quintile, bin
 ## Charts
 
 **Comparison Chart**:
-The Levels of the Benchmark and Strategy over the Window, with their Cumulative Difference.
+The Levels of the Benchmark and Strategies over the Window, with each Strategy's Cumulative Difference.
 
 **Drawdown Chart**:
-The Drawdowns of the Benchmark and Strategy overlaid.
+The Drawdowns of the Benchmark and Strategies overlaid.
 
 **Drawdown Periods Chart**:
-The Levels of both Indices with the Benchmark's Drawdown Periods highlighted.
+The Levels of the Benchmark and Strategies with the Benchmark's Drawdown Periods highlighted.
 
 **Performance Buckets Chart**:
 The mean return, at the chosen Return Frequency, of each Index within each Performance Bucket.
