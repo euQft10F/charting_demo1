@@ -42,7 +42,7 @@ export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
       emptyReason={data?.categories.length === 0 ? 'Not enough data in this Window.' : undefined}
     >
       {data && (
-        <BarChart categories={data.categories} series={data.series} strategyColor={strategyColor(first.slot)} axisSide={axisSide} />
+        <BarChart categories={data.categories} series={data.series} strategyColors={[strategyColor(first.slot)]} axisSide={axisSide} />
       )}
     </ChartCard>
   )

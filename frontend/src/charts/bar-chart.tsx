@@ -50,16 +50,16 @@ function tooltipHtml(params: unknown) {
 interface BarChartProps {
   /** One label per group of bars, left to right. */
   categories: string[]
-  /** As the backend returns them: Benchmark first, then Strategy, values as fractions. */
+  /** As the backend returns them: Benchmark first, then each Strategy, values as fractions. */
   series: BarsResponse['series']
-  /** The Strategy's colour. */
-  strategyColor: string
+  /** Each Strategy's colour, in the order of `series` after the Benchmark. */
+  strategyColors: string[]
   /** The side the value axis sits on. */
   axisSide: AxisSide
 }
 
-/** Grouped bars in %, the Benchmark grey and the Strategy in its colour, with the categories as axis labels. */
-export function BarChart({ categories, series, strategyColor, axisSide }: BarChartProps) {
+/** Grouped bars in %, the Benchmark grey and each Strategy in its colour, with the categories as axis labels. */
+export function BarChart({ categories, series, strategyColors, axisSide }: BarChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<ECharts>(null)
 
@@ -107,7 +107,7 @@ export function BarChart({ categories, series, strategyColor, axisSide }: BarCha
         series: series.map((s, i) => ({
           type: 'bar',
           name: s.name,
-          color: i === 0 ? CHART_THEME.benchmark : strategyColor,
+          color: i === 0 ? CHART_THEME.benchmark : strategyColors[i - 1],
           data: s.values.map((v) => v * 100),
           barCategoryGap: '30%',
           barGap: '0%',
@@ -127,7 +127,7 @@ export function BarChart({ categories, series, strategyColor, axisSide }: BarCha
       },
       { notMerge: true },
     )
-  }, [categories, series, strategyColor, axisSide])
+  }, [categories, series, strategyColors, axisSide])
 
   return <div ref={container} className="h-full w-full" />
 }
