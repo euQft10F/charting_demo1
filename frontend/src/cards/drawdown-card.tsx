@@ -4,6 +4,7 @@ import { ChartCard } from '@/components/chart-card'
 import { WindowFields } from '@/components/window-fields'
 import { useWindowForm } from '@/lib/window-form'
 import { useDrawdowns } from '@/lib/queries'
+import { withSlots } from '@/lib/strategies'
 
 export function DrawdownCard({ history, axisSide }: CardProps) {
   const { form, applied, strategies, strategyNames, range } = useWindowForm(history, {
@@ -11,13 +12,7 @@ export function DrawdownCard({ history, axisSide }: CardProps) {
   })
   const drawdowns = useDrawdowns(applied.benchmark, strategyNames, range)
   const data = drawdowns.data
-  // Pairs each Drawdown series with its Strategy's slot. While a new selection loads, the previous
-  // response stays on show, minus any Strategy no longer selected.
-  const slots = new Map(strategies.map((s) => [s.name, s.slot]))
-  const lines = data?.strategies.flatMap(({ name, values }) => {
-    const slot = slots.get(name)
-    return slot === undefined ? [] : [{ name, slot, values }]
-  })
+  const lines = data && withSlots(strategies, data.strategies)
 
   return (
     <ChartCard

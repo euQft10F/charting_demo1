@@ -98,10 +98,10 @@ export function useDrawdownPeriods(benchmark: string, range: DateRange, n: numbe
 }
 
 /** Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; the backend calculates them. */
-export function useDrawdownPerformance(benchmark: string, strategy: string, range: DateRange, n: number) {
+export function useDrawdownPerformance(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-performance', benchmark, strategy, range.start, range.end, n],
-    queryFn: () => fetchDrawdownPerformance(benchmark, strategy, range, n),
+    queryKey: ['drawdown-performance', benchmark, strategies, range.start, range.end, n],
+    queryFn: () => fetchDrawdownPerformance(benchmark, strategies, range, n),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })

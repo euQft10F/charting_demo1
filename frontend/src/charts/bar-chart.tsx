@@ -16,6 +16,20 @@ const NO_LINE = { axisLine: { show: false }, axisTick: { show: false } }
 
 const upToTwoDecimals = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
+/** Labels longer than this many characters go on two lines, so ten or so groups fit across a card. */
+const ONE_LINE_LABEL = 12
+
+/** A long category label split at the space nearest its middle, so the two lines come out even. */
+function categoryLabel(label: string) {
+  if (label.length <= ONE_LINE_LABEL) return label
+  const middle = label.length / 2
+  let split = -1
+  for (let i = label.indexOf(' '); i !== -1; i = label.indexOf(' ', i + 1)) {
+    if (split === -1 || Math.abs(i - middle) < Math.abs(split - middle)) split = i
+  }
+  return split === -1 ? label : `${label.slice(0, split)}\n${label.slice(split + 1)}`
+}
+
 interface TooltipItem {
   seriesName?: string
   axisValue?: string
@@ -96,7 +110,14 @@ export function BarChart({ categories, series, strategyColors, axisSide }: BarCh
           extraCssText: 'box-shadow: none;',
           formatter: tooltipHtml,
         },
-        xAxis: { type: 'category', data: categories, ...NO_LINE, axisLabel: { ...AXIS_LABEL, interval: 0 } },
+        xAxis: {
+          type: 'category',
+          data: categories,
+          ...NO_LINE,
+          // Every label is tried, but any that would still overlap its neighbour (a narrow card) is
+          // dropped rather than drawn on top of it; the tooltip names the group either way.
+          axisLabel: { ...AXIS_LABEL, interval: 0, hideOverlap: true, formatter: categoryLabel },
+        },
         yAxis: {
           type: 'value',
           position: axisSide,

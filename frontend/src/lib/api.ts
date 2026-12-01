@@ -103,13 +103,17 @@ export function fetchDrawdownPeriods(
   return getJson(`/api/drawdown-periods?${params}`, drawdownPeriodsResponseSchema)
 }
 
-/** Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; one category per period. */
+/**
+ * Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; one category per
+ * period, one series per Index: the Benchmark, then the Strategies in request order.
+ */
 export function fetchDrawdownPerformance(
   benchmark: string,
-  strategy: string,
+  strategies: string[],
   range: { start: string; end: string },
   n: number,
 ): Promise<BarsResponse> {
-  const params = new URLSearchParams({ benchmark, strategy, ...range, n: String(n) })
+  const params = new URLSearchParams({ benchmark, ...range, n: String(n) })
+  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/drawdown-performance?${params}`, barsResponseSchema)
 }

@@ -33,6 +33,9 @@ Dataset = Annotated[pd.DataFrame, Depends(get_dataset)]
 # The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
 MAX_STRATEGIES = 5
 
+# A repeated `strategy` query parameter: one to MAX_STRATEGIES Strategies, in request order.
+Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)]
+
 
 @app.get("/api/indices")
 def list_indices(data: Dataset) -> IndicesResponse:
@@ -102,12 +105,13 @@ def period_label(period: DrawdownPeriod) -> str:
 def drawdown_performance(
     data: Dataset,
     benchmark: str,
-    strategy: str,
+    strategy: Strategies,
     start: dt.date,
     end: dt.date,
     n: Annotated[int, Query(ge=1, le=10)] = 2,
 ) -> BarsResponse:
-    require_known(data, [benchmark, strategy])
+    names = [benchmark, *strategy]
+    require_known(data, names)
     window = window_of(data, start, end)
     periods = deepest_drawdown_periods(window[benchmark], n)
 
@@ -120,10 +124,7 @@ def drawdown_performance(
 
     return BarsResponse(
         categories=[period_label(p) for p in periods],
-        series=[
-            Series(name=benchmark, values=period_returns(benchmark)),
-            Series(name=strategy, values=period_returns(strategy)),
-        ],
+        series=[Series(name=name, values=period_returns(name)) for name in names],
     )
 
 
@@ -132,7 +133,7 @@ def drawdowns(
     data: Dataset,
     start: dt.date,
     end: dt.date,
-    strategy: Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)],
+    strategy: Strategies,
     benchmark: str | None = None,
 ) -> DrawdownsResponse:
     require_known(data, [benchmark, *strategy] if benchmark else strategy)

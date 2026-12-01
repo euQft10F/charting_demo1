@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { addStrategy, chooseBenchmark, removeStrategy, selectedStrategies } from '@/lib/strategies'
+import { addStrategy, chooseBenchmark, removeStrategy, selectedStrategies, withSlots } from '@/lib/strategies'
 
 describe('addStrategy', () => {
   it('puts a new Strategy in the lowest free slot', () => {
@@ -32,6 +32,24 @@ describe('selectedStrategies', () => {
     expect(selectedStrategies([null, 'B', null, 'D', null])).toEqual([
       { name: 'B', slot: 1 },
       { name: 'D', slot: 3 },
+    ])
+  })
+})
+
+describe('withSlots', () => {
+  it('gives each series its Strategy slot, in response order, dropping Strategies no longer selected', () => {
+    const selected = [
+      { name: 'B', slot: 1 },
+      { name: 'D', slot: 3 },
+    ]
+    const series = [
+      { name: 'D', values: [1] },
+      { name: 'X', values: [2] },
+      { name: 'B', values: [3] },
+    ]
+    expect(withSlots(selected, series)).toEqual([
+      { name: 'D', values: [1], slot: 3 },
+      { name: 'B', values: [3], slot: 1 },
     ])
   })
 })
