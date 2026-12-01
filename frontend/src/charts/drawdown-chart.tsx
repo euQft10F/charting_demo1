@@ -1,10 +1,10 @@
 import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { fadingAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import { fadingAreaOptions, shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, withOpacity } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
@@ -25,6 +25,9 @@ const drawdownAutoscale = {
   },
 }
 
+/** Every Drawdown is outlined in its colour made see-through, so the outlines don't crowd the areas. */
+const outline = (color: string) => withOpacity(color, 0.6)
+
 interface DrawdownChartProps {
   dates: string[]
   /** Benchmark Drawdown in %; undefined when no Benchmark is chosen. */
@@ -35,8 +38,8 @@ interface DrawdownChartProps {
 }
 
 /**
- * The Drawdown Chart: the Drawdowns of the Benchmark, in grey, and of each Strategy, in its slot colour,
- * as areas hanging from the 0 line that fade towards 0 so that up to five Strategies stay readable.
+ * The Drawdown Chart: the Benchmark's Drawdown as a see-through grey area hanging from the 0 line,
+ * overlaid by an area per Strategy in its slot colour, fading towards 0 so that up to five stay readable.
  */
 export function DrawdownChart({ dates, benchmark, strategies, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
@@ -52,11 +55,11 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
     handles.current = {
       chart,
       benchmark: chart.addSeries(BaselineSeries, {
-        ...fadingAreaOptions(CHART_THEME.benchmark),
+        ...shadedAreaOptions(outline(CHART_THEME.benchmark), CHART_THEME.benchmarkFill),
         ...drawdownAutoscale,
       }),
       strategies: new StrategySeries(chart, BaselineSeries, (color) => ({
-        ...fadingAreaOptions(color),
+        ...fadingAreaOptions(color, outline(color)),
         ...drawdownAutoscale,
       })),
     }
