@@ -16,11 +16,11 @@ export interface DateRange {
   end: string
 }
 
-/** Levels of the Benchmark and Strategy on shared dates. */
-export interface PairLevels {
+/** Levels of the Benchmark and Strategies on shared dates; the Strategies in slot order. */
+export interface IndexLevels {
   dates: string[]
   benchmark: Series
-  strategy: Series
+  strategies: Series[]
 }
 
 interface Shift {
@@ -57,7 +57,7 @@ export function resolveWindow(window: Window, available: DateRange): DateRange {
 }
 
 /** Keep only the days of the Levels that fall inside the date range. */
-export function sliceLevels(levels: PairLevels, range: DateRange): PairLevels {
+export function sliceLevels(levels: IndexLevels, range: DateRange): IndexLevels {
   let from = levels.dates.findIndex((d) => d >= range.start)
   if (from === -1) from = levels.dates.length
   let to = levels.dates.length
@@ -66,6 +66,6 @@ export function sliceLevels(levels: PairLevels, range: DateRange): PairLevels {
   return {
     dates: levels.dates.slice(from, to),
     benchmark: slice(levels.benchmark),
-    strategy: slice(levels.strategy),
+    strategies: levels.strategies.map(slice),
   }
 }

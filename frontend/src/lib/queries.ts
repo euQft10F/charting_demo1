@@ -11,9 +11,9 @@ import {
   type PerformanceBucketsRequest,
 } from '@/lib/api'
 import { rebase } from '@/lib/comparison'
-import { sliceLevels, type DateRange, type PairLevels } from '@/lib/window'
+import { sliceLevels, type DateRange, type IndexLevels } from '@/lib/window'
 
-/** Performance Bucket means for a Benchmark, Strategy and resolved Window; computed by the backend. */
+/** Performance Bucket means for a Benchmark, its Strategies and a resolved Window; computed by the backend. */
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
   return useQuery({
     queryKey: ['performance-buckets', request],
@@ -27,52 +27,61 @@ export function useIndices() {
   return useQuery({ queryKey: ['indices'], queryFn: fetchIndices, staleTime: Infinity })
 }
 
-function combinePair([benchmark, strategy]: { data?: LevelsResponse; isFetching: boolean; error: Error | null }[]) {
+type LevelsResult = { data?: LevelsResponse; isFetching: boolean; error: Error | null }
+
+function combineLevels(results: LevelsResult[]) {
+  const [benchmark, ...strategies] = results
   return {
-    data:
-      benchmark.data && strategy.data
-        ? { dates: benchmark.data.dates, benchmark: benchmark.data.series[0], strategy: strategy.data.series[0] }
-        : undefined,
-    isFetching: benchmark.isFetching || strategy.isFetching,
-    error: benchmark.error ?? strategy.error,
-  } satisfies { data?: PairLevels; isFetching: boolean; error: Error | null }
+    data: results.every((r) => r.data)
+      ? {
+          dates: benchmark.data!.dates,
+          benchmark: benchmark.data!.series[0],
+          strategies: strategies.map((r) => r.data!.series[0]),
+        }
+      : undefined,
+    isFetching: results.some((r) => r.isFetching),
+    error: results.find((r) => r.error)?.error ?? null,
+  } satisfies { data?: IndexLevels; isFetching: boolean; error: Error | null }
 }
 
 /**
- * Full Level history of the Benchmark and Strategy; Windows are sliced in the browser.
- * Each Index is cached on its own, so changing or swapping one doesn't refetch the other.
+ * Full Level history of the Benchmark and Strategies; Windows are sliced in the browser. Each Index
+ * is cached on its own, so adding, removing or swapping one doesn't refetch the others.
  */
-export function useLevels(benchmark: string, strategy: string) {
+export function useLevels(benchmark: string, strategies: string[]) {
   return useQueries({
-    queries: [benchmark, strategy].map((name) => ({
+    queries: [benchmark, ...strategies].map((name) => ({
       queryKey: ['levels', name],
       queryFn: () => fetchLevels([name]),
       staleTime: Infinity,
       placeholderData: keepPreviousData,
     })),
-    combine: combinePair,
+    combine: combineLevels,
   })
 }
 
 /**
- * The Levels of the Benchmark and Strategy cut to the Window, plus the same Levels `shown` on the
+ * The Levels of the Benchmark and Strategies cut to the Window, plus the same Levels `shown` on the
  * chart: rebased to 100 or raw. Toggling Rebase only recomputes `shown`.
  */
-export function useWindowLevels(benchmark: string, strategy: string, range: DateRange, rebased: boolean) {
-  const levels = useLevels(benchmark, strategy)
+export function useWindowLevels(benchmark: string, strategies: string[], range: DateRange, rebased: boolean) {
+  const levels = useLevels(benchmark, strategies)
   // The React Compiler memoises both on their inputs, so `sliced` (and its `dates`) keeps its
   // identity across Rebase toggles and the charts don't refit.
   const sliced = levels.data && sliceLevels(levels.data, range)
   const level = rebased ? rebase : (values: number[]) => values
-  const shown = sliced && { benchmark: level(sliced.benchmark.values), strategy: level(sliced.strategy.values) }
+  const shown = sliced && {
+    benchmark: level(sliced.benchmark.values),
+    strategies: sliced.strategies.map((s) => level(s.values)),
+  }
   return { levels, sliced, shown }
 }
 
-/** Drawdowns of the Benchmark and Strategy over a Window; the backend calculates them. */
-export function useDrawdowns(benchmark: string, strategy: string, range: DateRange) {
+/** Drawdowns of the Benchmark and Strategies over a Window; the backend calculates them. */
+export function useDrawdowns(benchmark: string, strategies: string[], range: DateRange) {
   return useQuery({
-    queryKey: ['drawdowns', benchmark, strategy, range.start, range.end],
-    queryFn: () => fetchDrawdowns(benchmark, strategy, range),
+    queryKey: ['drawdowns', benchmark, strategies, range.start, range.end],
+    queryFn: () => fetchDrawdowns(benchmark, strategies, range),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
@@ -89,10 +98,10 @@ export function useDrawdownPeriods(benchmark: string, range: DateRange, n: numbe
 }
 
 /** Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; the backend calculates them. */
-export function useDrawdownPerformance(benchmark: string, strategy: string, range: DateRange, n: number) {
+export function useDrawdownPerformance(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-performance', benchmark, strategy, range.start, range.end, n],
-    queryFn: () => fetchDrawdownPerformance(benchmark, strategy, range, n),
+    queryKey: ['drawdown-performance', benchmark, strategies, range.start, range.end, n],
+    queryFn: () => fetchDrawdownPerformance(benchmark, strategies, range, n),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })

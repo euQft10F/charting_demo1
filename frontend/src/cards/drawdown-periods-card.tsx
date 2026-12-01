@@ -14,17 +14,18 @@ import { useWindowForm } from '@/lib/window-form'
 const NO_PERIODS: DrawdownPeriod[] = []
 
 export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
-  const { form, applied, range } = useWindowForm(history)
+  const { form, applied, strategies, strategyNames, range } = useWindowForm(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
-  const [rebased, setRebased] = useState(false)
+  const [rebased, setRebased] = useState(true)
 
-  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, applied.strategy, range, rebased)
+  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
+  const strategyLines = shown && strategies.map((s, i) => ({ ...s, values: shown.strategies[i] }))
   const periods = useDrawdownPeriods(applied.benchmark, range, count)
 
   return (
     <ChartCard
       title="Drawdown Periods Chart"
-      description="Levels of the Benchmark and Strategy, with the Benchmark's deepest Drawdown Periods shaded from peak to trough."
+      description="Levels of the Benchmark and Strategies, with the Benchmark's deepest Drawdown Periods shaded from peak to trough."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <WindowFields control={form.control} indices={history.indices} />
@@ -32,16 +33,16 @@ export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
           <LabelledCheckbox label="Rebase to 100" checked={rebased} onCheckedChange={setRebased} />
         </div>
       }
-      legend={sliced && { benchmark: sliced.benchmark.name, strategy: sliced.strategy.name }}
+      legend={sliced && { benchmark: sliced.benchmark.name, strategies }}
       isFetching={levels.isFetching || periods.isFetching}
       error={levels.error ?? periods.error}
       emptyReason={sliced && sliced.dates.length < 2 ? 'Not enough data in this Window.' : undefined}
     >
-      {sliced && shown && (
+      {sliced && shown && strategyLines && (
         <DrawdownPeriodsChart
           dates={sliced.dates}
           benchmark={shown.benchmark}
-          strategy={shown.strategy}
+          strategies={strategyLines}
           periods={periods.isPlaceholderData ? NO_PERIODS : (periods.data?.periods ?? NO_PERIODS)}
           axisSide={axisSide}
         />

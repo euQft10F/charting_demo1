@@ -30,6 +30,11 @@ app = FastAPI(title="Performance Charting", lifespan=lifespan)
 
 Dataset = Annotated[pd.DataFrame, Depends(get_dataset)]
 
+# The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
+MAX_STRATEGIES = 5
+# The Strategies a chart compares, as a repeated `strategy` query parameter.
+Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)]
+
 
 @app.get("/api/indices")
 def list_indices(data: Dataset) -> IndicesResponse:
@@ -99,12 +104,13 @@ def period_label(period: DrawdownPeriod) -> str:
 def drawdown_performance(
     data: Dataset,
     benchmark: str,
-    strategy: str,
+    strategy: Strategies,
     start: dt.date,
     end: dt.date,
     n: Annotated[int, Query(ge=1, le=10)] = 2,
 ) -> BarsResponse:
-    require_known(data, [benchmark, strategy])
+    names = [benchmark, *strategy]
+    require_known(data, names)
     window = window_of(data, start, end)
     periods = deepest_drawdown_periods(window[benchmark], n)
 
@@ -117,10 +123,7 @@ def drawdown_performance(
 
     return BarsResponse(
         categories=[period_label(p) for p in periods],
-        series=[
-            Series(name=benchmark, values=period_returns(benchmark)),
-            Series(name=strategy, values=period_returns(strategy)),
-        ],
+        series=[Series(name=name, values=period_returns(name)) for name in names],
     )
 
 
@@ -129,13 +132,10 @@ def drawdowns(
     data: Dataset,
     start: dt.date,
     end: dt.date,
+    strategy: Strategies,
     benchmark: str | None = None,
-    strategy: str | None = None,
 ) -> DrawdownsResponse:
-    names = [n for n in (benchmark, strategy) if n]
-    if not names:
-        raise HTTPException(422, "Choose a Benchmark or a Strategy")
-    require_known(data, names)
+    require_known(data, [benchmark, *strategy] if benchmark else strategy)
     window = window_of(data, start, end)
 
     def drawdown_series(name: str) -> Series:
@@ -144,7 +144,7 @@ def drawdowns(
     return DrawdownsResponse(
         dates=[d.date() for d in window.index],
         benchmark=drawdown_series(benchmark) if benchmark else None,
-        strategy=drawdown_series(strategy) if strategy else None,
+        strategies=[drawdown_series(s) for s in strategy],
     )
 
 
@@ -161,18 +161,18 @@ def levels(data: Dataset, names: Annotated[list[str], Query()]) -> LevelsRespons
 def performance_buckets(
     data: Dataset,
     benchmark: str,
-    strategy: str,
+    strategy: Strategies,
     start: dt.date,
     end: dt.date,
     frequency: Frequency = "daily",
 ) -> BarsResponse:
-    require_known(data, [benchmark, strategy])
+    names = [benchmark, *strategy]
+    require_known(data, names)
     window = window_of(data, start, end)
-    benchmark_means, strategy_means = bucket_means(window, benchmark, strategy, frequency)
+    means = bucket_means(window, benchmark, strategy, frequency)
     return BarsResponse(
-        categories=BUCKET_LABELS if benchmark_means else [],
+        categories=BUCKET_LABELS if means[0] else [],
         series=[
-            Series(name=benchmark, values=benchmark_means),
-            Series(name=strategy, values=strategy_means),
+            Series(name=name, values=values) for name, values in zip(names, means, strict=True)
         ],
     )

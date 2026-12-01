@@ -4,12 +4,13 @@ import type {
   DeepPartial,
   IChartApi,
   ISeriesApi,
+  LineSeriesPartialOptions,
   PriceScaleOptions,
   SeriesType,
 } from 'lightweight-charts'
 
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, withOpacity } from '@/lib/colors'
 
 /** Lightweight Charts time-series data from parallel date and value arrays. */
 export const toData = (dates: string[], values: number[]) =>
@@ -33,25 +34,43 @@ export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): 
   }
 }
 
-/** A percent-valued area hanging from the 0 line: one line colour, one flat fill, either side of 0. */
-export function shadedAreaOptions(line: string, fill: string, lineWidth: 1 | 2): BaselineSeriesPartialOptions {
+/** A Level or Drawdown line in `color`. */
+export const lineOptions = (color: string): LineSeriesPartialOptions => ({ color, lineWidth: 2 })
+
+/**
+ * A percent-valued area hanging from the 0 line, either side of 0, outlined in `line`. Its fill is
+ * `fill` at the far edge of the pane, changing to `zeroFill` at the 0 line (flat by default).
+ */
+export function shadedAreaOptions(line: string, fill: string, zeroFill = fill): BaselineSeriesPartialOptions {
   return {
     baseValue: { type: 'price', price: 0 },
     topLineColor: line,
     topFillColor1: fill,
-    topFillColor2: fill,
+    topFillColor2: zeroFill,
     bottomLineColor: line,
-    bottomFillColor1: fill,
+    bottomFillColor1: zeroFill,
     bottomFillColor2: fill,
-    lineWidth,
+    lineWidth: 2,
     priceFormat: { type: 'percent' },
     priceLineVisible: false,
   }
 }
 
-/** Puts every series on the `side` axis and shows only that axis; the other edge stays empty. */
-export function showSingleAxis(chart: IChartApi, side: AxisSide, series: ISeriesApi<SeriesType>[]) {
+/**
+ * A shaded area in `color` whose fill fades out towards the 0 line, so overlapping areas stay readable.
+ * Outlined in `line`, `color` itself by default.
+ */
+export const fadingAreaOptions = (color: string, line = color) =>
+  shadedAreaOptions(line, withOpacity(color, 0.3), withOpacity(color, 0.02))
+
+/** Puts every series on the `side` axis of `pane` and shows only that axis; the other edge stays empty. */
+export function showSingleAxis(
+  chart: IChartApi,
+  side: AxisSide,
+  series: ISeriesApi<SeriesType>[],
+  pane = 0,
+) {
   for (const s of series) s.applyOptions({ priceScaleId: side })
-  chart.priceScale(side).applyOptions({ visible: true })
-  chart.priceScale(oppositeSide(side)).applyOptions({ visible: false })
+  chart.priceScale(side, pane).applyOptions({ visible: true })
+  chart.priceScale(oppositeSide(side), pane).applyOptions({ visible: false })
 }

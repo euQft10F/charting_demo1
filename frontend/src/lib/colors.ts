@@ -1,18 +1,31 @@
+const BENCHMARK = '#8a8a8a'
+const TEXT = '#444444'
+
 /** The single source of chart colours, shared by every chart and the legend. */
 export const CHART_THEME = {
-  strategy: '#d0202e',
-  benchmark: '#8a8a8a',
-  /** Drawdown Chart areas: the Benchmark grey and Strategy red, see-through so they can overlay. */
-  benchmarkFill: 'rgba(138, 138, 138, 0.4)',
-  strategyFill: 'rgba(208, 32, 46, 0.3)',
+  /**
+   * Strategy colours by slot: red, blue, amber, teal, violet. Checked with the dataviz palette
+   * validator, but blue and violet are only borderline apart for colour-blind readers and amber is
+   * below 3:1 contrast on white, so charts always show a legend.
+   */
+  strategies: ['#d0202e', '#257de0', '#e8a000', '#00a088', '#7a3fd0'],
+  benchmark: BENCHMARK,
+  /** Drawdown Chart Benchmark area: the Benchmark grey, see-through so the Strategies' areas show on it. */
+  benchmarkFill: withOpacity(BENCHMARK, 0.4),
   /** Drawdown Periods Chart bands: the Benchmark grey, light enough to sit behind the Level lines. */
-  periodBand: 'rgba(138, 138, 138, 0.22)',
-  /** Cumulative Difference: shaded area, so kept light enough to sit behind the Level lines. */
-  difference: '#3b82c4',
-  differenceFill: 'rgba(59, 130, 196, 0.25)',
+  periodBand: withOpacity(BENCHMARK, 0.22),
   background: '#ffffff',
-  text: '#444444',
+  text: TEXT,
   grid: '#eeeeee',
   /** The bar charts' 0 line: the text colour, faded so it reads as an axis rather than data. */
-  zeroLine: 'rgba(68, 68, 68, 0.4)',
+  zeroLine: withOpacity(TEXT, 0.4),
+}
+
+/** The colour of the Strategy in `slot`, counted from 0. */
+export const strategyColor = (slot: number) => CHART_THEME.strategies[slot]
+
+/** A `#rrggbb` colour made see-through. */
+export function withOpacity(hex: string, opacity: number) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  return `rgba(${r}, ${g}, ${b}, ${opacity})`
 }

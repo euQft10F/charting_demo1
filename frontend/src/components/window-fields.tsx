@@ -1,64 +1,76 @@
 import { useId } from 'react'
-import { Controller, useWatch, type Control, type FieldValues, type Path } from 'react-hook-form'
+import { Controller, useController, useWatch, type Control, type FieldValues, type Path } from 'react-hook-form'
 
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SegmentedField } from '@/components/segmented-field'
+import { StrategiesField } from '@/components/strategies-field'
+import { chooseBenchmark, type IndexSelection, type StrategySlots } from '@/lib/strategies'
 import { WINDOW_CHOICES } from '@/lib/window'
 import type { WindowValues } from '@/lib/window-form'
 
 interface WindowFieldsProps<T extends FieldValues & WindowValues> {
   control: Control<T>
   indices: string[]
-  /** Offer "None" for the Benchmark and Strategy, which the form stores as an empty string. */
-  optionalIndices?: boolean
+  /** Offer "None" for the Benchmark, which the form stores as an empty string. */
+  optionalBenchmark?: boolean
 }
 
-/** Select items can't have an empty value, so "None" travels as this stand-in. */
+/** Select items can't have an empty value, so a "None" Benchmark travels as this stand-in. */
 const NONE = '__none__'
 
 export function WindowFields<T extends FieldValues & WindowValues>({
   control,
   indices,
-  optionalIndices = false,
+  optionalBenchmark = false,
 }: WindowFieldsProps<T>) {
   const name = (n: keyof WindowValues) => n as Path<T>
   const preset = useWatch({ control, name: name('preset') })
+  const benchmark = useController({ control, name: name('benchmark') })
+  const strategies = useController({ control, name: name('strategies') })
+  const selection: IndexSelection = {
+    benchmark: benchmark.field.value as string,
+    strategies: strategies.field.value as StrategySlots,
+  }
   const id = useId()
   return (
     <div className="flex flex-wrap items-start gap-3">
-      {(['benchmark', 'strategy'] as const).map((role) => (
-        <Controller
-          key={role}
-          control={control}
-          name={name(role)}
-          render={({ field, fieldState }) => (
-            <Field className="w-44" data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor={`${id}-${role}`}>
-                {role === 'benchmark' ? 'Benchmark' : 'Strategy'}
-              </FieldLabel>
-              <Select
-                value={field.value || NONE}
-                onValueChange={(v) => field.onChange(v === NONE ? '' : v)}
-              >
-                <SelectTrigger id={`${id}-${role}`} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {optionalIndices && <SelectItem value={NONE}>None</SelectItem>}
-                  {indices.map((i) => (
-                    <SelectItem key={i} value={i}>
-                      {i}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError errors={[fieldState.error]} />
-            </Field>
-          )}
+      <Field className="w-44" data-invalid={benchmark.fieldState.invalid}>
+        <FieldLabel htmlFor={`${id}-benchmark`}>Benchmark</FieldLabel>
+        <Select
+          value={selection.benchmark || NONE}
+          onValueChange={(v) => {
+            const next = chooseBenchmark(selection, v === NONE ? '' : v)
+            benchmark.field.onChange(next.benchmark)
+            strategies.field.onChange(next.strategies)
+          }}
+        >
+          <SelectTrigger id={`${id}-benchmark`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {optionalBenchmark && <SelectItem value={NONE}>None</SelectItem>}
+            {indices.map((i) => (
+              <SelectItem key={i} value={i}>
+                {i}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldError errors={[benchmark.fieldState.error]} />
+      </Field>
+      <Field className="w-56" data-invalid={strategies.fieldState.invalid}>
+        <FieldLabel htmlFor={`${id}-strategies`}>Strategies</FieldLabel>
+        <StrategiesField
+          id={`${id}-strategies`}
+          indices={indices.filter((i) => i !== selection.benchmark)}
+          slots={selection.strategies}
+          onChange={strategies.field.onChange}
+          invalid={strategies.fieldState.invalid}
         />
-      ))}
+        <FieldError errors={[strategies.fieldState.error]} />
+      </Field>
       <Controller
         control={control}
         name={name('preset')}

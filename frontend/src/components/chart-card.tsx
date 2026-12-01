@@ -2,15 +2,16 @@ import type { ReactNode } from 'react'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, strategyColor } from '@/lib/colors'
+import type { SlottedStrategy } from '@/lib/strategies'
 import { cn } from '@/lib/utils'
 
 interface ChartCardProps {
   title: string
   description: string
   controls: ReactNode
-  /** Benchmark/Strategy names for the legend. */
-  legend?: { benchmark?: string; strategy?: string; extras?: { color: string; label: string }[] }
+  /** The legend: the Benchmark, then the Strategies in slot order, each in its slot colour. */
+  legend?: { benchmark?: string; strategies?: SlottedStrategy[] }
   isFetching: boolean
   error: Error | null
   /** Set when the Window holds too little data for this chart. */
@@ -44,14 +45,13 @@ export function ChartCard({
       <CardContent className="flex flex-col gap-4">
         {controls}
         {legend && (
-          <div className="flex gap-4 text-sm">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {legend.benchmark && (
               <LegendItem color={CHART_THEME.benchmark} label={`${legend.benchmark} (Benchmark)`} />
             )}
-            {legend.strategy && (
-              <LegendItem color={CHART_THEME.strategy} label={`${legend.strategy} (Strategy)`} />
-            )}
-            {legend.extras?.map((e) => <LegendItem key={e.label} {...e} />)}
+            {legend.strategies?.map((s) => (
+              <LegendItem key={s.name} color={strategyColor(s.slot)} label={`${s.name} (Strategy)`} />
+            ))}
           </div>
         )}
         <div className="relative h-80">

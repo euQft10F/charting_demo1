@@ -10,7 +10,8 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import { lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -18,7 +19,7 @@ import { CHART_THEME } from '@/lib/colors'
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Line'>
-  strategy: ISeriesApi<'Line'>
+  strategies: StrategySeries<'Line'>
   bands: PeriodBands
 }
 
@@ -70,18 +71,18 @@ interface DrawdownPeriodsChartProps {
   dates: string[]
   /** Benchmark Levels, rebased or raw. */
   benchmark: number[]
-  /** Strategy Levels, rebased or raw. */
-  strategy: number[]
+  /** The Strategies in slot order. */
+  strategies: StrategyValues[]
   /** Drawdown Periods to shade, peak to trough. */
   periods: DrawdownPeriod[]
   axisSide: AxisSide
 }
 
-/** The Drawdown Periods Chart: both Levels with shaded Periods. */
+/** The Drawdown Periods Chart: the Levels of the Benchmark and every Strategy, with shaded Periods. */
 export function DrawdownPeriodsChart({
   dates,
   benchmark,
-  strategy,
+  strategies,
   periods,
   axisSide,
 }: DrawdownPeriodsChartProps) {
@@ -90,13 +91,14 @@ export function DrawdownPeriodsChart({
 
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
-    const benchmarkSeries = chart.addSeries(LineSeries, { color: CHART_THEME.benchmark, lineWidth: 2 })
+    const benchmarkSeries = chart.addSeries(LineSeries, lineOptions(CHART_THEME.benchmark))
     const bands = new PeriodBands()
     benchmarkSeries.attachPrimitive(bands)
     handles.current = {
       chart,
       benchmark: benchmarkSeries,
-      strategy: chart.addSeries(LineSeries, { color: CHART_THEME.strategy, lineWidth: 2 }),
+      // Added after the Benchmark's line, so the Strategies' lines draw on top.
+      strategies: new StrategySeries(chart, LineSeries, lineOptions),
       bands,
     }
     return () => {
@@ -108,15 +110,16 @@ export function DrawdownPeriodsChart({
   // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
     const h = handles.current!
-    showSingleAxis(h.chart, axisSide, [h.benchmark, h.strategy])
+    showSingleAxis(h.chart, axisSide, [h.benchmark])
   }, [axisSide])
 
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
+  // Adding or removing a Strategy only adds or removes its own line.
   useEffect(() => {
-    handles.current!.strategy.setData(toData(dates, strategy))
-  }, [dates, strategy])
+    handles.current!.strategies.sync(dates, strategies, axisSide)
+  }, [dates, strategies, axisSide])
   useEffect(() => {
     handles.current!.bands.setPeriods(periods)
   }, [periods])

@@ -16,6 +16,20 @@ const NO_LINE = { axisLine: { show: false }, axisTick: { show: false } }
 
 const upToTwoDecimals = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
+/** Labels longer than this many characters go on two lines, so ten or so groups fit across a card. */
+const ONE_LINE_LABEL = 12
+
+/** A long category label split at the space nearest its middle, so the two lines come out even. */
+function categoryLabel(label: string) {
+  if (label.length <= ONE_LINE_LABEL) return label
+  const middle = label.length / 2
+  let split = -1
+  for (let i = label.indexOf(' '); i !== -1; i = label.indexOf(' ', i + 1)) {
+    if (split === -1 || Math.abs(i - middle) < Math.abs(split - middle)) split = i
+  }
+  return split === -1 ? label : `${label.slice(0, split)}\n${label.slice(split + 1)}`
+}
+
 interface TooltipItem {
   seriesName?: string
   axisValue?: string
@@ -50,14 +64,16 @@ function tooltipHtml(params: unknown) {
 interface BarChartProps {
   /** One label per group of bars, left to right. */
   categories: string[]
-  /** As the backend returns them: Benchmark first, then Strategy, values as fractions. */
+  /** As the backend returns them: Benchmark first, then each Strategy, values as fractions. */
   series: BarsResponse['series']
+  /** Each Strategy's colour, in the order of `series` after the Benchmark. */
+  strategyColors: string[]
   /** The side the value axis sits on. */
   axisSide: AxisSide
 }
 
-/** Grouped bars in %, the Benchmark grey and the Strategy red, with the categories as axis labels. */
-export function BarChart({ categories, series, axisSide }: BarChartProps) {
+/** Grouped bars in %, the Benchmark grey and each Strategy in its colour, with the categories as axis labels. */
+export function BarChart({ categories, series, strategyColors, axisSide }: BarChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<ECharts>(null)
 
@@ -94,7 +110,14 @@ export function BarChart({ categories, series, axisSide }: BarChartProps) {
           extraCssText: 'box-shadow: none;',
           formatter: tooltipHtml,
         },
-        xAxis: { type: 'category', data: categories, ...NO_LINE, axisLabel: { ...AXIS_LABEL, interval: 0 } },
+        xAxis: {
+          type: 'category',
+          data: categories,
+          ...NO_LINE,
+          // Every label is tried, but any that would still overlap its neighbour (a narrow card) is
+          // dropped rather than drawn on top of it; the tooltip names the group either way.
+          axisLabel: { ...AXIS_LABEL, interval: 0, hideOverlap: true, formatter: categoryLabel },
+        },
         yAxis: {
           type: 'value',
           position: axisSide,
@@ -105,7 +128,7 @@ export function BarChart({ categories, series, axisSide }: BarChartProps) {
         series: series.map((s, i) => ({
           type: 'bar',
           name: s.name,
-          color: i === 0 ? CHART_THEME.benchmark : CHART_THEME.strategy,
+          color: i === 0 ? CHART_THEME.benchmark : strategyColors[i - 1],
           data: s.values.map((v) => v * 100),
           barCategoryGap: '30%',
           barGap: '0%',
@@ -125,7 +148,7 @@ export function BarChart({ categories, series, axisSide }: BarChartProps) {
       },
       { notMerge: true },
     )
-  }, [categories, series, axisSide])
+  }, [categories, series, strategyColors, axisSide])
 
   return <div ref={container} className="h-full w-full" />
 }

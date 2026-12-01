@@ -5,17 +5,40 @@ export function rebase(levels: number[]): number[] {
 }
 
 /**
- * The Cumulative Difference in %: the running sum, from the start of the Window, of the
- * Strategy's Daily Return minus the Benchmark's Daily Return. It is 0 on the first day.
+ * The Cumulative Difference in %: the running sum, from the start of the Window, of the Index's
+ * Daily Return minus the Reference's Daily Return. It is 0 on the first day.
  */
-export function cumulativeDifference(benchmark: number[], strategy: number[]): number[] {
+export function cumulativeDifference(reference: number[], index: number[]): number[] {
   let sum = 0
-  return benchmark.map((_, i) => {
+  return reference.map((_, i) => {
     if (i > 0) {
-      const strategyReturn = strategy[i] / strategy[i - 1] - 1
-      const benchmarkReturn = benchmark[i] / benchmark[i - 1] - 1
-      sum += (strategyReturn - benchmarkReturn) * 100
+      const indexReturn = index[i] / index[i - 1] - 1
+      const referenceReturn = reference[i] / reference[i - 1] - 1
+      sum += (indexReturn - referenceReturn) * 100
     }
     return sum
   })
+}
+
+/** The Cumulative Differences against the Reference; the Reference itself has none (null). */
+export interface CumulativeDifferences {
+  benchmark: number[] | null
+  /** In the order of the Strategies. */
+  strategies: (number[] | null)[]
+}
+
+/**
+ * The Cumulative Difference of the Benchmark and each Strategy against the Reference: the Strategy
+ * at index `reference`, or the Benchmark when `reference` is null.
+ */
+export function cumulativeDifferences(
+  benchmark: number[],
+  strategies: number[][],
+  reference: number | null,
+): CumulativeDifferences {
+  const against = reference === null ? benchmark : strategies[reference]
+  return {
+    benchmark: reference === null ? null : cumulativeDifference(against, benchmark),
+    strategies: strategies.map((s, i) => (i === reference ? null : cumulativeDifference(against, s))),
+  }
 }

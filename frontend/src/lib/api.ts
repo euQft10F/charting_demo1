@@ -34,7 +34,8 @@ export type ReturnFrequency = (typeof RETURN_FREQUENCIES)[number]
 
 export interface PerformanceBucketsRequest {
   benchmark: string
-  strategy: string
+  /** 1 to 5; the response has one series per Strategy, after the Benchmark's, in this order. */
+  strategies: string[]
   /** ISO dates, inclusive. */
   start: string
   end: string
@@ -46,8 +47,8 @@ export const drawdownsResponseSchema = z.object({
   dates: z.array(z.iso.date()),
   /** Null when no Benchmark was asked for. */
   benchmark: seriesSchema.nullable(),
-  /** Null when no Strategy was asked for. */
-  strategy: seriesSchema.nullable(),
+  /** One per Strategy, in request order. */
+  strategies: z.array(seriesSchema),
 })
 export type DrawdownsResponse = z.infer<typeof drawdownsResponseSchema>
 
@@ -76,20 +77,21 @@ export function fetchLevels(names: string[]): Promise<LevelsResponse> {
   return getJson(`/api/levels?${params}`, levelsResponseSchema)
 }
 
-export function fetchPerformanceBuckets(request: PerformanceBucketsRequest): Promise<BarsResponse> {
-  const params = new URLSearchParams({ ...request })
+export function fetchPerformanceBuckets({ strategies, ...rest }: PerformanceBucketsRequest): Promise<BarsResponse> {
+  const params = new URLSearchParams({ ...rest })
+  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/performance-buckets?${params}`, barsResponseSchema)
 }
 
-/** Drawdowns over a range; an empty `benchmark` or `strategy` leaves that Index out. */
+/** Drawdowns over a range; an empty `benchmark` leaves the Benchmark out. */
 export function fetchDrawdowns(
   benchmark: string,
-  strategy: string,
+  strategies: string[],
   range: { start: string; end: string },
 ): Promise<DrawdownsResponse> {
   const params = new URLSearchParams({ ...range })
   if (benchmark) params.set('benchmark', benchmark)
-  if (strategy) params.set('strategy', strategy)
+  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/drawdowns?${params}`, drawdownsResponseSchema)
 }
 
@@ -103,13 +105,17 @@ export function fetchDrawdownPeriods(
   return getJson(`/api/drawdown-periods?${params}`, drawdownPeriodsResponseSchema)
 }
 
-/** Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; one category per period. */
+/**
+ * Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; one category per
+ * period, one series per Index: the Benchmark, then the Strategies in request order.
+ */
 export function fetchDrawdownPerformance(
   benchmark: string,
-  strategy: string,
+  strategies: string[],
   range: { start: string; end: string },
   n: number,
 ): Promise<BarsResponse> {
-  const params = new URLSearchParams({ benchmark, strategy, ...range, n: String(n) })
+  const params = new URLSearchParams({ benchmark, ...range, n: String(n) })
+  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/drawdown-performance?${params}`, barsResponseSchema)
 }
