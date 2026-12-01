@@ -1,5 +1,4 @@
 const BENCHMARK = '#8a8a8a'
-const DIFFERENCE = '#3b82c4'
 const TEXT = '#444444'
 
 /** The single source of chart colours, shared by every chart and the legend. */
@@ -17,9 +16,6 @@ export const CHART_THEME = {
   strategyFillOpacity: 0.3,
   /** Drawdown Periods Chart bands: the Benchmark grey, light enough to sit behind the Level lines. */
   periodBand: withOpacity(BENCHMARK, 0.22),
-  /** Cumulative Difference: shaded area, so kept light enough to sit behind the Level lines. */
-  difference: DIFFERENCE,
-  differenceFill: withOpacity(DIFFERENCE, 0.25),
   background: '#ffffff',
   text: TEXT,
   grid: '#eeeeee',

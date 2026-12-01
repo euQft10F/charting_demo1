@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cumulativeDifference, rebase } from '@/lib/comparison'
+import { cumulativeDifference, cumulativeDifferences, rebase } from '@/lib/comparison'
 
 describe('rebase', () => {
   it('rescales Levels so the first day of the Window is 100', () => {
@@ -33,5 +33,34 @@ describe('cumulativeDifference', () => {
     const a = cumulativeDifference([100, 110, 99], [100, 120, 108])
     const b = cumulativeDifference([1000, 1100, 990], [7, 8.4, 7.56])
     expectCloseTo(a, b)
+  })
+})
+
+describe('cumulativeDifferences', () => {
+  const expectAllCloseTo = (actual: number[][], expected: number[][]) => {
+    expect(actual).toHaveLength(expected.length)
+    actual.forEach((line, s) => {
+      expect(line).toHaveLength(expected[s].length)
+      expected[s].forEach((e, i) => expect(line[i]).toBeCloseTo(e, 9))
+    })
+  }
+
+  it('gives each Strategy its own Cumulative Difference against the Benchmark, in Strategy order', () => {
+    // Benchmark Daily Returns: +10%, -10%.
+    const benchmark = [100, 110, 99]
+    const strategies = [
+      [100, 120, 108], // +20%, -10%: differences +10pp, 0pp
+      [50, 50, 45], // 0%, -10%: differences -10pp, 0pp
+      [100, 110, 99], // tracks the Benchmark exactly
+    ]
+    expectAllCloseTo(cumulativeDifferences(benchmark, strategies), [
+      [0, 10, 10],
+      [0, -10, -10],
+      [0, 0, 0],
+    ])
+  })
+
+  it('has none when there are no Strategies', () => {
+    expect(cumulativeDifferences([100, 110], [])).toEqual([])
   })
 })

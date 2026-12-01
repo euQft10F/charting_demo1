@@ -19,3 +19,8 @@ export function cumulativeDifference(benchmark: number[], strategy: number[]): n
     return sum
   })
 }
+
+/** Each Strategy's own Cumulative Difference against the Benchmark, in the order of `strategies`. */
+export function cumulativeDifferences(benchmark: number[], strategies: number[][]): number[][] {
+  return strategies.map((strategy) => cumulativeDifference(benchmark, strategy))
+}

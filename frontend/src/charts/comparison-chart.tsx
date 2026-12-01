@@ -1,66 +1,80 @@
 import {
-  BaselineSeries,
   createChart,
+  createTextWatermark,
   LineSeries,
   PriceScaleMode,
   type IChartApi,
   type ISeriesApi,
+  type LineSeriesPartialOptions,
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lightweight'
+import { themedChartOptions, toData } from '@/charts/lightweight'
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME, strategyColor } from '@/lib/colors'
 import type { SlottedStrategy } from '@/lib/strategies'
 
+/** The upper pane holds the Levels, the lower one each Strategy's Cumulative Difference. */
+const LEVELS_PANE = 0
+const DIFFERENCE_PANE = 1
+
+/** A line with the data it last drew, so unchanged data isn't redrawn. */
+interface DrawnLine {
+  series: ISeriesApi<'Line'>
+  data: number[]
+}
+
+/** A Strategy's Level line and Cumulative Difference line. */
+interface DrawnStrategy {
+  levels: DrawnLine
+  difference: DrawnLine
+}
+
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Line'>
-  /** One Level line per Strategy, by name, with the Levels it last drew. */
-  strategies: Map<string, { line: ISeriesApi<'Line'>; levels: number[] }>
-  difference: ISeriesApi<'Baseline'>
+  /** By Strategy name. */
+  strategies: Map<string, DrawnStrategy>
 }
 
-/** A Strategy's Levels, rebased or raw, drawn in its slot colour. */
-type StrategyLine = SlottedStrategy & { levels: number[] }
+/** A Strategy's Levels (rebased or raw) and Cumulative Difference in %, drawn in its slot colour. */
+type StrategyLines = SlottedStrategy & { levels: number[]; difference: number[] }
 
 interface ComparisonChartProps {
   dates: string[]
   /** Benchmark Levels, rebased or raw. */
   benchmark: number[]
   /** The Strategies in slot order. */
-  strategies: StrategyLine[]
-  /** Cumulative Difference in %. */
-  difference: number[]
+  strategies: StrategyLines[]
   /** Log (true) or linear (false) Level axis. */
   logScale: boolean
-  /** The side the Level axis sits on; the Cumulative Difference axis takes the other. */
+  /** The side both panes' value axes sit on. */
   axisSide: AxisSide
 }
 
-/** The Comparison Chart: the Levels of the Benchmark and every Strategy, plus a Cumulative Difference. */
-export function ComparisonChart({
-  dates,
-  benchmark,
-  strategies,
-  difference,
-  logScale,
-  axisSide,
-}: ComparisonChartProps) {
+/**
+ * The Comparison Chart: the Levels of the Benchmark and every Strategy, and below them, sharing the
+ * time axis and crosshair, each Strategy's Cumulative Difference.
+ */
+export function ComparisonChart({ dates, benchmark, strategies, logScale, axisSide }: ComparisonChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
 
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
-    // Added first so the Level lines draw on top of the shaded area.
-    const differenceSeries = chart.addSeries(
-      BaselineSeries,
-      shadedAreaOptions(CHART_THEME.difference, CHART_THEME.differenceFill, 1),
-    )
+    chart.applyOptions({ layout: { panes: { separatorColor: CHART_THEME.grid } } })
+    // Kept even while it has no lines, so it is always pane DIFFERENCE_PANE.
+    const differencePane = chart.addPane(true)
+    chart.panes()[LEVELS_PANE].setStretchFactor(2)
+    differencePane.setStretchFactor(1)
+    createTextWatermark(differencePane, {
+      horzAlign: 'left',
+      vertAlign: 'top',
+      lines: [{ text: 'Cumulative Difference vs Benchmark (%)', color: CHART_THEME.text, fontSize: 12 }],
+    })
     handles.current = {
       chart,
-      difference: differenceSeries,
-      benchmark: chart.addSeries(LineSeries, { color: CHART_THEME.benchmark, lineWidth: 2 }),
+      benchmark: chart.addSeries(LineSeries, { color: CHART_THEME.benchmark, lineWidth: 2 }, LEVELS_PANE),
       strategies: new Map(),
     }
     return () => {
@@ -73,43 +87,52 @@ export function ComparisonChart({
   // the effects below run after the one above, so the handles always exist.
   useEffect(() => {
     const h = handles.current!
-    const differenceSide = oppositeSide(axisSide)
     h.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.difference.applyOptions({ priceScaleId: differenceSide })
+    for (const pane of [LEVELS_PANE, DIFFERENCE_PANE]) {
+      h.chart.priceScale(axisSide, pane).applyOptions({ visible: true })
+      h.chart.priceScale(oppositeSide(axisSide), pane).applyOptions({ visible: false })
+    }
     h.chart
-      .priceScale(axisSide)
+      .priceScale(axisSide, LEVELS_PANE)
       .applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
-    h.chart.priceScale(differenceSide).applyOptions({ mode: PriceScaleMode.Normal })
   }, [axisSide, logScale])
 
-  // Toggling Rebase only replaces the Level lines, not the Cumulative Difference.
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
-  // Strategies added since the last render get a line, removed ones lose theirs; a line's data is
-  // only replaced when its Levels change. Lines are added after the Benchmark's, so they draw on top.
+  // Strategies added since the last render get their lines, removed ones lose theirs. A line's data
+  // is only replaced when it changes, so toggling Rebase leaves the Cumulative Difference untouched.
+  // Level lines are added after the Benchmark's, so they draw on top.
   useEffect(() => {
     const h = handles.current!
     const names = new Set(strategies.map((s) => s.name))
-    for (const [name, { line }] of h.strategies) {
+    for (const [name, drawn] of h.strategies) {
       if (names.has(name)) continue
-      h.chart.removeSeries(line)
+      h.chart.removeSeries(drawn.levels.series)
+      h.chart.removeSeries(drawn.difference.series)
       h.strategies.delete(name)
     }
-    for (const { name, slot, levels } of strategies) {
-      let drawn = h.strategies.get(name)
+    for (const strategy of strategies) {
+      let drawn = h.strategies.get(strategy.name)
       if (!drawn) {
-        drawn = { line: h.chart.addSeries(LineSeries, { lineWidth: 2 }), levels: [] }
-        h.strategies.set(name, drawn)
+        const line = (options: LineSeriesPartialOptions, pane: number) => ({
+          series: h.chart.addSeries(LineSeries, { lineWidth: 2, ...options }, pane),
+          data: [],
+        })
+        drawn = {
+          levels: line({}, LEVELS_PANE),
+          difference: line({ priceFormat: { type: 'percent' }, priceLineVisible: false }, DIFFERENCE_PANE),
+        }
+        h.strategies.set(strategy.name, drawn)
       }
-      drawn.line.applyOptions({ color: strategyColor(slot), priceScaleId: axisSide })
-      if (drawn.levels !== levels) drawn.line.setData(toData(dates, levels))
-      drawn.levels = levels
+      for (const key of ['levels', 'difference'] as const) {
+        const { series, data } = drawn[key]
+        series.applyOptions({ color: strategyColor(strategy.slot), priceScaleId: axisSide })
+        if (data !== strategy[key]) series.setData(toData(dates, strategy[key]))
+        drawn[key].data = strategy[key]
+      }
     }
   }, [dates, strategies, axisSide])
-  useEffect(() => {
-    handles.current!.difference.setData(toData(dates, difference))
-  }, [dates, difference])
 
   // Refit the time axis only when the Window changes, not on Rebase.
   useEffect(() => {
