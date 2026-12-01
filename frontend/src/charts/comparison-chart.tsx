@@ -5,6 +5,8 @@ import {
   LineSeries,
   PriceScaleMode,
   type IChartApi,
+  type IPanePrimitive,
+  type IPrimitivePaneRenderer,
   type ISeriesApi,
   type ITextWatermarkPluginApi,
   type Time,
@@ -20,6 +22,26 @@ import type { SlottedStrategy } from '@/lib/strategies'
 /** The upper pane holds the Levels, the lower one the Cumulative Differences against the Reference. */
 const LEVELS_PANE = 0
 const DIFFERENCE_PANE = 1
+
+/** Pane primitive tinting the whole pane, behind its series. */
+class PaneShade implements IPanePrimitive<Time> {
+  private readonly views = [
+    {
+      zOrder: () => 'bottom' as const,
+      renderer: (): IPrimitivePaneRenderer => ({
+        draw: (target) =>
+          target.useBitmapCoordinateSpace(({ context, bitmapSize }) => {
+            context.fillStyle = CHART_THEME.lowerPaneShade
+            context.fillRect(0, 0, bitmapSize.width, bitmapSize.height)
+          }),
+      }),
+    },
+  ]
+
+  paneViews() {
+    return this.views
+  }
+}
 
 interface ChartHandles {
   chart: IChartApi
@@ -70,11 +92,12 @@ export function ComparisonChart({
 
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
-    chart.applyOptions({ layout: { panes: { separatorColor: CHART_THEME.grid } } })
+    chart.applyOptions({ layout: { panes: { separatorColor: CHART_THEME.paneSeparator } } })
     // Kept even while it has no series, so it is always pane DIFFERENCE_PANE.
     const differencePane = chart.addPane(true)
     chart.panes()[LEVELS_PANE].setStretchFactor(2)
     differencePane.setStretchFactor(1)
+    differencePane.attachPrimitive(new PaneShade())
     // The Benchmark's series are added first, so the Strategies' draw on top of them.
     handles.current = {
       chart,
@@ -104,6 +127,8 @@ export function ComparisonChart({
       h.chart.priceScale(axisSide, pane).applyOptions({ visible: true })
       h.chart.priceScale(oppositeSide(axisSide), pane).applyOptions({ visible: false })
     }
+    // Room at the top of the difference pane for its label, clear of the Levels above.
+    h.chart.priceScale(axisSide, DIFFERENCE_PANE).applyOptions({ scaleMargins: { top: 0.22, bottom: 0.08 } })
     h.chart
       .priceScale(axisSide, LEVELS_PANE)
       .applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
