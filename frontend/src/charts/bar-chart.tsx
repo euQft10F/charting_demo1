@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react'
 
 import type { BarsResponse } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME, strategyColor } from '@/lib/colors'
+import { CHART_THEME } from '@/lib/colors'
 
 // Only the pieces this chart uses are bundled (ECharts' tree-shakable entry points).
 registerParts([BarSeries, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer])
@@ -52,14 +52,14 @@ interface BarChartProps {
   categories: string[]
   /** As the backend returns them: Benchmark first, then Strategy, values as fractions. */
   series: BarsResponse['series']
-  /** The Strategy's slot, which picks its colour. */
-  strategySlot: number
+  /** The Strategy's colour. */
+  strategyColor: string
   /** The side the value axis sits on. */
   axisSide: AxisSide
 }
 
-/** Grouped bars in %, the Benchmark grey and the Strategy in its slot colour, with the categories as axis labels. */
-export function BarChart({ categories, series, strategySlot, axisSide }: BarChartProps) {
+/** Grouped bars in %, the Benchmark grey and the Strategy in its colour, with the categories as axis labels. */
+export function BarChart({ categories, series, strategyColor, axisSide }: BarChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<ECharts>(null)
 
@@ -107,7 +107,7 @@ export function BarChart({ categories, series, strategySlot, axisSide }: BarChar
         series: series.map((s, i) => ({
           type: 'bar',
           name: s.name,
-          color: i === 0 ? CHART_THEME.benchmark : strategyColor(strategySlot),
+          color: i === 0 ? CHART_THEME.benchmark : strategyColor,
           data: s.values.map((v) => v * 100),
           barCategoryGap: '30%',
           barGap: '0%',
@@ -127,7 +127,7 @@ export function BarChart({ categories, series, strategySlot, axisSide }: BarChar
       },
       { notMerge: true },
     )
-  }, [categories, series, strategySlot, axisSide])
+  }, [categories, series, strategyColor, axisSide])
 
   return <div ref={container} className="h-full w-full" />
 }

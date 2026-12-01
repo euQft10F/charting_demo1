@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
-import { MAX_STRATEGIES, type StrategySlots } from '@/lib/strategies'
+import { MAX_STRATEGIES, selectedStrategies, type StrategySlots } from '@/lib/strategies'
 import { DEFAULT_PRESET, WINDOW_CHOICES, resolveWindow, type DateRange, type Window } from '@/lib/window'
 
 export const DEFAULT_BENCHMARK = 'Alpha Equity'
@@ -67,7 +67,7 @@ export function useAppliedValues<S extends z.ZodType>(schema: S, values: unknown
 
 /**
  * The Benchmark, Strategies and Window form every chart card starts from: the form itself, the last
- * valid selection, and that selection's Window resolved to concrete dates.
+ * valid selection, that selection's Strategies in slot order, and its Window resolved to concrete dates.
  *
  * With `optionalIndices`, the Benchmark may be None or the Strategies empty, but not both.
  */
@@ -86,6 +86,7 @@ export function useWindowForm(available: DateRange, { optionalIndices = false } 
   })
   const values = useWatch({ control: form.control })
   const applied = useAppliedValues(schema, values)
+  const strategies = selectedStrategies(applied.strategies)
   const range = resolveWindow(toWindow(applied), available)
-  return { form, applied, range }
+  return { form, applied, strategies, range }
 }

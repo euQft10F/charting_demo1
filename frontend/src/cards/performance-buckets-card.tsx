@@ -7,13 +7,13 @@ import { SegmentedField } from '@/components/segmented-field'
 import { WindowFields } from '@/components/window-fields'
 import { RETURN_FREQUENCIES, type ReturnFrequency } from '@/lib/api'
 import { usePerformanceBuckets } from '@/lib/queries'
-import { selectedStrategies } from '@/lib/strategies'
+import { strategyColor } from '@/lib/colors'
 import { useWindowForm } from '@/lib/window-form'
 
 export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
-  const { form, applied, range } = useWindowForm(history)
+  const { form, applied, strategies, range } = useWindowForm(history)
   // Plots only the first Strategy, for now.
-  const [first] = selectedStrategies(applied.strategies)
+  const [first] = strategies
   const [frequency, setFrequency] = useState<ReturnFrequency>('daily')
 
   const buckets = usePerformanceBuckets({
@@ -36,15 +36,13 @@ export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
           <SegmentedField label="Returns" options={RETURN_FREQUENCIES} value={frequency} onChange={setFrequency} />
         </div>
       }
-      legend={
-        benchmark && strategy && { benchmark: benchmark.name, strategies: [{ name: strategy.name, slot: first.slot }] }
-      }
+      legend={benchmark && strategy && { benchmark: benchmark.name, strategies: [first] }}
       isFetching={buckets.isFetching}
       error={buckets.error}
       emptyReason={data?.categories.length === 0 ? 'Not enough data in this Window.' : undefined}
     >
       {data && (
-        <BarChart categories={data.categories} series={data.series} strategySlot={first.slot} axisSide={axisSide} />
+        <BarChart categories={data.categories} series={data.series} strategyColor={strategyColor(first.slot)} axisSide={axisSide} />
       )}
     </ChartCard>
   )

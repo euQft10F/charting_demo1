@@ -1,3 +1,7 @@
+const BENCHMARK = '#8a8a8a'
+const DIFFERENCE = '#3b82c4'
+const TEXT = '#444444'
+
 /** The single source of chart colours, shared by every chart and the legend. */
 export const CHART_THEME = {
   /**
@@ -6,21 +10,21 @@ export const CHART_THEME = {
    * below 3:1 contrast on white, so charts always show a legend.
    */
   strategies: ['#d0202e', '#257de0', '#e8a000', '#00a088', '#7a3fd0'],
-  benchmark: '#8a8a8a',
+  benchmark: BENCHMARK,
   /** Drawdown Chart areas: the Benchmark grey, see-through so the Strategy can overlay it. */
-  benchmarkFill: 'rgba(138, 138, 138, 0.4)',
+  benchmarkFill: withOpacity(BENCHMARK, 0.4),
   /** How see-through a Strategy's Drawdown Chart area is. */
   strategyFillOpacity: 0.3,
   /** Drawdown Periods Chart bands: the Benchmark grey, light enough to sit behind the Level lines. */
-  periodBand: 'rgba(138, 138, 138, 0.22)',
+  periodBand: withOpacity(BENCHMARK, 0.22),
   /** Cumulative Difference: shaded area, so kept light enough to sit behind the Level lines. */
-  difference: '#3b82c4',
-  differenceFill: 'rgba(59, 130, 196, 0.25)',
+  difference: DIFFERENCE,
+  differenceFill: withOpacity(DIFFERENCE, 0.25),
   background: '#ffffff',
-  text: '#444444',
+  text: TEXT,
   grid: '#eeeeee',
   /** The bar charts' 0 line: the text colour, faded so it reads as an axis rather than data. */
-  zeroLine: 'rgba(68, 68, 68, 0.4)',
+  zeroLine: withOpacity(TEXT, 0.4),
 }
 
 /** The colour of the Strategy in `slot`, counted from 0. */

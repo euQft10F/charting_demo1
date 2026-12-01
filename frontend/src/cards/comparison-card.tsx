@@ -9,7 +9,6 @@ import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import { cumulativeDifference } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
-import { selectedStrategies } from '@/lib/strategies'
 import { useWindowForm } from '@/lib/window-form'
 
 interface ComparisonCardProps extends CardProps {
@@ -18,11 +17,10 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { form, applied, range } = useWindowForm(history)
+  const { form, applied, strategies, range } = useWindowForm(history)
   const [rebased, setRebased] = useState(false)
   const [logScale, setLogScale] = useState(false)
 
-  const strategies = selectedStrategies(applied.strategies)
   const strategyNames = strategies.map((s) => s.name)
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
 

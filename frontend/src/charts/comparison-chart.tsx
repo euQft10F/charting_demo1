@@ -11,22 +11,18 @@ import { useEffect, useRef } from 'react'
 import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lightweight'
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
 import { CHART_THEME, strategyColor } from '@/lib/colors'
+import type { SlottedStrategy } from '@/lib/strategies'
 
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Line'>
-  /** One Level line per Strategy, by name. */
-  strategies: Map<string, ISeriesApi<'Line'>>
+  /** One Level line per Strategy, by name, with the Levels it last drew. */
+  strategies: Map<string, { line: ISeriesApi<'Line'>; levels: number[] }>
   difference: ISeriesApi<'Baseline'>
 }
 
-/** A Strategy's Levels on the chart, drawn in its slot colour. */
-export interface StrategyLine {
-  name: string
-  slot: number
-  /** Levels, rebased or raw. */
-  levels: number[]
-}
+/** A Strategy's Levels, rebased or raw, drawn in its slot colour. */
+type StrategyLine = SlottedStrategy & { levels: number[] }
 
 interface ComparisonChartProps {
   dates: string[]
@@ -53,8 +49,6 @@ export function ComparisonChart({
 }: ComparisonChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
-  // Where Level lines go, read when a Strategy's line is added after the Axis Side was set.
-  const levelSide = useRef(axisSide)
 
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
@@ -80,8 +74,7 @@ export function ComparisonChart({
   useEffect(() => {
     const h = handles.current!
     const differenceSide = oppositeSide(axisSide)
-    levelSide.current = axisSide
-    for (const line of [h.benchmark, ...h.strategies.values()]) line.applyOptions({ priceScaleId: axisSide })
+    h.benchmark.applyOptions({ priceScaleId: axisSide })
     h.difference.applyOptions({ priceScaleId: differenceSide })
     h.chart
       .priceScale(axisSide)
@@ -93,26 +86,27 @@ export function ComparisonChart({
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
-  // Strategies added since the last render get a line, removed ones lose theirs. Lines are added
-  // after the Benchmark's, so they draw on top of it.
+  // Strategies added since the last render get a line, removed ones lose theirs; a line's data is
+  // only replaced when its Levels change. Lines are added after the Benchmark's, so they draw on top.
   useEffect(() => {
     const h = handles.current!
     const names = new Set(strategies.map((s) => s.name))
-    for (const [name, line] of h.strategies) {
+    for (const [name, { line }] of h.strategies) {
       if (names.has(name)) continue
       h.chart.removeSeries(line)
       h.strategies.delete(name)
     }
     for (const { name, slot, levels } of strategies) {
-      let line = h.strategies.get(name)
-      if (!line) {
-        line = h.chart.addSeries(LineSeries, { lineWidth: 2, priceScaleId: levelSide.current })
-        h.strategies.set(name, line)
+      let drawn = h.strategies.get(name)
+      if (!drawn) {
+        drawn = { line: h.chart.addSeries(LineSeries, { lineWidth: 2 }), levels: [] }
+        h.strategies.set(name, drawn)
       }
-      line.applyOptions({ color: strategyColor(slot) })
-      line.setData(toData(dates, levels))
+      drawn.line.applyOptions({ color: strategyColor(slot), priceScaleId: axisSide })
+      if (drawn.levels !== levels) drawn.line.setData(toData(dates, levels))
+      drawn.levels = levels
     }
-  }, [dates, strategies])
+  }, [dates, strategies, axisSide])
   useEffect(() => {
     handles.current!.difference.setData(toData(dates, difference))
   }, [dates, difference])

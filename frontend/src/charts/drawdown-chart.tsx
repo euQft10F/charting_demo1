@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 
 import { shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME, strategyColor, withOpacity } from '@/lib/colors'
+import { CHART_THEME, withOpacity } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
@@ -40,13 +40,13 @@ interface DrawdownChartProps {
   benchmark?: number[]
   /** Strategy Drawdown in %; undefined when no Strategy is chosen. */
   strategy?: number[]
-  /** The Strategy's slot, which picks its colour. */
-  strategySlot: number
+  /** The Strategy's colour. */
+  strategyColor: string
   axisSide: AxisSide
 }
 
 /** The Drawdown Chart: both Drawdowns, overlaid. */
-export function DrawdownChart({ dates, benchmark, strategy, strategySlot, axisSide }: DrawdownChartProps) {
+export function DrawdownChart({ dates, benchmark, strategy, strategyColor, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
 
@@ -79,11 +79,10 @@ export function DrawdownChart({ dates, benchmark, strategy, strategySlot, axisSi
   }, [axisSide])
 
   useEffect(() => {
-    const color = strategyColor(strategySlot)
     handles.current!.strategy.applyOptions(
-      drawdownSeriesOptions(color, withOpacity(color, CHART_THEME.strategyFillOpacity)),
+      drawdownSeriesOptions(strategyColor, withOpacity(strategyColor, CHART_THEME.strategyFillOpacity)),
     )
-  }, [strategySlot])
+  }, [strategyColor])
 
   useEffect(() => {
     handles.current!.benchmark.setData(benchmark ? toData(dates, benchmark) : [])

@@ -29,18 +29,18 @@ export function useIndices() {
 
 type LevelsResult = { data?: LevelsResponse; isFetching: boolean; error: Error | null }
 
-function combineLevels([benchmark, ...strategies]: LevelsResult[]) {
-  const all = [benchmark, ...strategies]
+function combineLevels(results: LevelsResult[]) {
+  const [benchmark, ...strategies] = results
   return {
-    data: all.every((r) => r.data)
+    data: results.every((r) => r.data)
       ? {
           dates: benchmark.data!.dates,
           benchmark: benchmark.data!.series[0],
           strategies: strategies.map((r) => r.data!.series[0]),
         }
       : undefined,
-    isFetching: all.some((r) => r.isFetching),
-    error: all.find((r) => r.error)?.error ?? null,
+    isFetching: results.some((r) => r.isFetching),
+    error: results.find((r) => r.error)?.error ?? null,
   } satisfies { data?: IndexLevels; isFetching: boolean; error: Error | null }
 }
 

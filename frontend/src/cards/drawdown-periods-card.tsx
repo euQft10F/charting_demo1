@@ -8,19 +8,19 @@ import { DEFAULT_PERIOD_COUNT, PeriodCountField } from '@/components/period-coun
 import { WindowFields } from '@/components/window-fields'
 import type { DrawdownPeriod } from '@/lib/api'
 import { useDrawdownPeriods, useWindowLevels } from '@/lib/queries'
-import { selectedStrategies } from '@/lib/strategies'
+import { strategyColor } from '@/lib/colors'
 import { useWindowForm } from '@/lib/window-form'
 
 /** Shown instead of the bands while they load: the previous Window's bands would sit in the wrong place. */
 const NO_PERIODS: DrawdownPeriod[] = []
 
 export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
-  const { form, applied, range } = useWindowForm(history)
+  const { form, applied, strategies, range } = useWindowForm(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
   const [rebased, setRebased] = useState(false)
 
   // Plots only the first Strategy, for now.
-  const [first] = selectedStrategies(applied.strategies)
+  const [first] = strategies
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, [first.name], range, rebased)
   const periods = useDrawdownPeriods(applied.benchmark, range, count)
 
@@ -45,7 +45,7 @@ export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
           dates={sliced.dates}
           benchmark={shown.benchmark}
           strategy={shown.strategies[0]}
-          strategySlot={first.slot}
+          strategyColor={strategyColor(first.slot)}
           periods={periods.isPlaceholderData ? NO_PERIODS : (periods.data?.periods ?? NO_PERIODS)}
           axisSide={axisSide}
         />

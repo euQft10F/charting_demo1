@@ -6,13 +6,13 @@ import { ChartCard } from '@/components/chart-card'
 import { DEFAULT_PERIOD_COUNT, PeriodCountField } from '@/components/period-count-field'
 import { WindowFields } from '@/components/window-fields'
 import { useDrawdownPerformance } from '@/lib/queries'
-import { selectedStrategies } from '@/lib/strategies'
+import { strategyColor } from '@/lib/colors'
 import { useWindowForm } from '@/lib/window-form'
 
 export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
-  const { form, applied, range } = useWindowForm(history)
+  const { form, applied, strategies, range } = useWindowForm(history)
   // Plots only the first Strategy, for now.
-  const [first] = selectedStrategies(applied.strategies)
+  const [first] = strategies
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
 
   const performance = useDrawdownPerformance(applied.benchmark, first.name, range, count)
@@ -30,15 +30,13 @@ export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
           <PeriodCountField value={count} onChange={setCount} />
         </div>
       }
-      legend={
-        benchmark && strategy && { benchmark: benchmark.name, strategies: [{ name: strategy.name, slot: first.slot }] }
-      }
+      legend={benchmark && strategy && { benchmark: benchmark.name, strategies: [first] }}
       isFetching={performance.isFetching}
       error={performance.error}
       emptyReason={data?.categories.length === 0 ? 'No Drawdown Periods in this Window.' : undefined}
     >
       {data && (
-        <BarChart categories={data.categories} series={data.series} strategySlot={first.slot} axisSide={axisSide} />
+        <BarChart categories={data.categories} series={data.series} strategyColor={strategyColor(first.slot)} axisSide={axisSide} />
       )}
     </ChartCard>
   )
