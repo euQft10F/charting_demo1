@@ -20,6 +20,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
   const { form, applied, strategies, range } = useWindowForm(history)
   const [rebased, setRebased] = useState(false)
   const [logScale, setLogScale] = useState(false)
+  const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.
   const [reference, setReference] = useState<string | null>(null)
 
@@ -41,16 +42,22 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
   return (
     <ChartCard
       title="Comparison Chart"
-      description="Levels of the Benchmark and Strategies over the Window, with each one's Cumulative Difference against the chosen Reference below."
+      description="Levels of the Benchmark and Strategies over the Window, optionally with each one's Cumulative Difference against the chosen Reference below."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <WindowFields control={form.control} indices={history.indices} />
+          <LabelledCheckbox
+            label="Cumulative Difference"
+            checked={showDifference}
+            onCheckedChange={setShowDifference}
+          />
           {sliced && (
             <ReferenceField
               benchmark={sliced.benchmark.name}
               strategies={strategyNames}
               value={referenceIndex === null ? null : reference}
               onChange={setReference}
+              disabled={!showDifference}
             />
           )}
           <LabelledCheckbox label="Rebase to 100" checked={rebased} onCheckedChange={setRebased} />
@@ -73,6 +80,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
           benchmark={shown.benchmark}
           benchmarkDifference={differences.benchmark}
           strategies={strategyComparisons}
+          showDifference={showDifference}
           reference={referenceIndex === null ? sliced.benchmark.name : strategyNames[referenceIndex]}
           logScale={logScale}
           axisSide={axisSide}

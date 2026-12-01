@@ -21,13 +21,18 @@ import type { SlottedStrategy } from '@/lib/strategies'
 const LEVELS_PANE = 0
 const DIFFERENCE_PANE = 1
 
+/** The lower pane's series and label, which exist only while the pane is shown. */
+interface DifferencePane {
+  benchmark: ISeriesApi<'Baseline'>
+  strategies: StrategySeries<'Baseline'>
+  label: ITextWatermarkPluginApi<Time>
+}
+
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Line'>
-  benchmarkDifference: ISeriesApi<'Baseline'>
   levels: StrategySeries<'Line'>
-  differences: StrategySeries<'Baseline'>
-  differenceLabel: ITextWatermarkPluginApi<Time>
+  difference: DifferencePane | null
 }
 
 /**
@@ -46,6 +51,8 @@ interface ComparisonChartProps {
   strategies: StrategyComparison[]
   /** The Reference's name, for the difference pane's label. */
   reference: string
+  /** Show the lower pane of Cumulative Differences. */
+  showDifference: boolean
   /** Log (true) or linear (false) Level axis. */
   logScale: boolean
   /** The side both panes' value axes sit on. */
@@ -54,7 +61,7 @@ interface ComparisonChartProps {
 
 /**
  * The Comparison Chart: the Levels of the Benchmark and every Strategy, and below them, sharing the
- * time axis and crosshair, every other Index's Cumulative Difference against the Reference.
+ * time axis and crosshair, every other Index's Cumulative Difference against the Reference (when shown).
  */
 export function ComparisonChart({
   dates,
@@ -62,6 +69,7 @@ export function ComparisonChart({
   benchmarkDifference,
   strategies,
   reference,
+  showDifference,
   logScale,
   axisSide,
 }: ComparisonChartProps) {
@@ -71,22 +79,12 @@ export function ComparisonChart({
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
     chart.applyOptions({ layout: { panes: { separatorColor: CHART_THEME.grid } } })
-    // Kept even while it has no series, so it is always pane DIFFERENCE_PANE.
-    const differencePane = chart.addPane(true)
-    chart.panes()[LEVELS_PANE].setStretchFactor(2)
-    differencePane.setStretchFactor(1)
-    // The Benchmark's series are added first, so the Strategies' draw on top of them.
+    // The Benchmark's line is added first, so the Strategies' draw on top of it.
     handles.current = {
       chart,
       benchmark: chart.addSeries(LineSeries, strategyLineOptions(CHART_THEME.benchmark), LEVELS_PANE),
-      benchmarkDifference: chart.addSeries(
-        BaselineSeries,
-        fadingAreaOptions(CHART_THEME.benchmark),
-        DIFFERENCE_PANE,
-      ),
       levels: new StrategySeries(chart, LineSeries, strategyLineOptions, LEVELS_PANE),
-      differences: new StrategySeries(chart, BaselineSeries, fadingAreaOptions, DIFFERENCE_PANE),
-      differenceLabel: createTextWatermark(differencePane, { horzAlign: 'left', vertAlign: 'top' }),
+      difference: null,
     }
     return () => {
       chart.remove()
@@ -94,45 +92,69 @@ export function ComparisonChart({
     }
   }, [])
 
-  // Axis Side and log/linear only change options, so the zoom and Window are left alone. This and
-  // the effects below run after the one above, so the handles always exist.
+  // The lower pane is made when shown and removed, with its series, when hidden; the Levels pane then
+  // takes the whole height. This and the effects below run after the ones above, so the handles (and
+  // the lower pane, while shown) always exist.
+  useEffect(() => {
+    const h = handles.current!
+    if (!showDifference) return
+    // Kept even while it has no series, so it is always pane DIFFERENCE_PANE.
+    const pane = h.chart.addPane(true)
+    h.chart.panes()[LEVELS_PANE].setStretchFactor(2)
+    pane.setStretchFactor(1)
+    // The Benchmark's area is added first, so the Strategies' draw on top of it.
+    h.difference = {
+      benchmark: h.chart.addSeries(BaselineSeries, fadingAreaOptions(CHART_THEME.benchmark), DIFFERENCE_PANE),
+      strategies: new StrategySeries(h.chart, BaselineSeries, fadingAreaOptions, DIFFERENCE_PANE),
+      label: createTextWatermark(pane, { horzAlign: 'left', vertAlign: 'top' }),
+    }
+    return () => {
+      // Skipped when the whole chart is being removed.
+      if (!handles.current) return
+      h.chart.removePane(DIFFERENCE_PANE)
+      h.difference = null
+    }
+  }, [showDifference])
+
+  // Axis Side and log/linear only change options, so the zoom and Window are left alone.
   useEffect(() => {
     const h = handles.current!
     h.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.benchmarkDifference.applyOptions({ priceScaleId: axisSide })
-    for (const pane of [LEVELS_PANE, DIFFERENCE_PANE]) {
+    h.difference?.benchmark.applyOptions({ priceScaleId: axisSide })
+    h.chart.panes().forEach((_, pane) => {
       h.chart.priceScale(axisSide, pane).applyOptions({ visible: true })
       h.chart.priceScale(oppositeSide(axisSide), pane).applyOptions({ visible: false })
-    }
+    })
     h.chart
       .priceScale(axisSide, LEVELS_PANE)
       .applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
-  }, [axisSide, logScale])
-
-  useEffect(() => {
-    handles.current!.differenceLabel.applyOptions({
-      lines: [{ text: `Cumulative Difference vs ${reference} (%)`, color: CHART_THEME.text, fontSize: 12 }],
-    })
-  }, [reference])
+  }, [axisSide, logScale, showDifference])
 
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
+  // Adding or removing a Strategy only adds or removes its own line.
   useEffect(() => {
-    handles.current!.benchmarkDifference.setData(benchmarkDifference ? toData(dates, benchmarkDifference) : [])
-  }, [dates, benchmarkDifference])
+    handles.current!.levels.sync(dates, strategies.map((s) => ({ ...s, values: s.levels })), axisSide)
+  }, [dates, strategies, axisSide])
 
-  // Adding or removing a Strategy only adds or removes its own series. A series' data is only
-  // replaced when it changes, so toggling Rebase leaves the Cumulative Differences untouched.
   useEffect(() => {
-    const h = handles.current!
-    h.levels.sync(dates, strategies.map((s) => ({ ...s, values: s.levels })), axisSide)
-    h.differences.sync(
+    handles.current!.difference?.label.applyOptions({
+      lines: [{ text: `Cumulative Difference vs ${reference} (%)`, color: CHART_THEME.text, fontSize: 12 }],
+    })
+  }, [reference, showDifference])
+  useEffect(() => {
+    handles.current!.difference?.benchmark.setData(benchmarkDifference ? toData(dates, benchmarkDifference) : [])
+  }, [dates, benchmarkDifference, showDifference])
+  // A series' data is only replaced when it changes, so toggling Rebase leaves the Cumulative
+  // Differences untouched.
+  useEffect(() => {
+    handles.current!.difference?.strategies.sync(
       dates,
       strategies.flatMap((s) => (s.difference ? [{ ...s, values: s.difference }] : [])),
       axisSide,
     )
-  }, [dates, strategies, axisSide])
+  }, [dates, strategies, axisSide, showDifference])
 
   // Refit the time axis only when the Window changes, not on Rebase.
   useEffect(() => {
