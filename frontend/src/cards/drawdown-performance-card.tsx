@@ -38,6 +38,7 @@ export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
       {data && benchmark && (
         <BarChart
           categories={data.categories}
+          tooltipTitles={data.tooltip_titles}
           series={[benchmark, ...bars]}
           strategyColors={bars.map((s) => strategyColor(s.slot))}
           axisSide={axisSide}

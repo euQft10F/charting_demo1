@@ -25,6 +25,8 @@ export type LevelsResponse = z.infer<typeof levelsResponseSchema>
 export const barsResponseSchema = z.object({
   categories: z.array(z.string()),
   series: z.array(seriesSchema),
+  /** A longer name for each category, shown on hover; the categories themselves when absent. */
+  tooltip_titles: z.array(z.string()).nullish(),
 })
 export type BarsResponse = z.infer<typeof barsResponseSchema>
 

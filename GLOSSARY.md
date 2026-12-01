@@ -67,7 +67,7 @@ _Avoid_: Underwater, DD
 A stretch of the Benchmark from a peak Level until it regains that Level (or the Window ends). Its depth is the deepest Drawdown within it.
 
 **Drawdown Period**:
-The span from the peak to the trough of one of the N deepest Benchmark Drawdown Episodes in the Window.
+The span from the peak to the trough of one of the N deepest Benchmark Drawdown Episodes in the Window, subject to two limits: it lasts at most 12 months (a longer Episode is cut at 12 months, ending at its deepest Drawdown within them), and at least 1 month passes between one Episode regaining its peak and the next Period's peak.
 _Avoid_: Drawdown window, crash period
 
 **Performance Bucket**:
