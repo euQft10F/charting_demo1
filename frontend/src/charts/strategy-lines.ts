@@ -1,6 +1,7 @@
 import { LineSeries, type IChartApi, type ISeriesApi, type LineSeriesPartialOptions } from 'lightweight-charts'
 
 import { toData } from '@/charts/lightweight'
+import type { AxisSide } from '@/lib/axis-side'
 import { strategyColor } from '@/lib/colors'
 import type { SlottedStrategy } from '@/lib/strategies'
 
@@ -26,9 +27,9 @@ export class StrategyLines {
   /**
    * Strategies added since the last call get a line, removed ones lose theirs; a line's data is only
    * replaced when its values change. New lines are added last, so they draw on top. Every line sits on
-   * the `priceScaleId` axis.
+   * the `axisSide` axis.
    */
-  sync(dates: string[], strategies: StrategyValues[], priceScaleId: string) {
+  sync(dates: string[], strategies: StrategyValues[], axisSide: AxisSide) {
     const names = new Set(strategies.map((s) => s.name))
     for (const [name, { line }] of this.drawn) {
       if (names.has(name)) continue
@@ -44,7 +45,7 @@ export class StrategyLines {
         }
         this.drawn.set(name, drawn)
       }
-      drawn.line.applyOptions({ color: strategyColor(slot), priceScaleId })
+      drawn.line.applyOptions({ color: strategyColor(slot), priceScaleId: axisSide })
       if (drawn.values !== values) drawn.line.setData(toData(dates, values))
       drawn.values = values
     }

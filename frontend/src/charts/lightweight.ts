@@ -1,11 +1,11 @@
-import {
-  type BaselineSeriesPartialOptions,
-  type ChartOptions,
-  type DeepPartial,
-  type IChartApi,
-  type ISeriesApi,
-  type PriceScaleOptions,
-  type SeriesType,
+import type {
+  BaselineSeriesPartialOptions,
+  ChartOptions,
+  DeepPartial,
+  IChartApi,
+  ISeriesApi,
+  PriceScaleOptions,
+  SeriesType,
 } from 'lightweight-charts'
 
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
