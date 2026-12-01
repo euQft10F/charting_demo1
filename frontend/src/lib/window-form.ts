@@ -3,15 +3,19 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
+import { MAX_STRATEGIES, type StrategySlots } from '@/lib/strategies'
 import { DEFAULT_PRESET, WINDOW_CHOICES, resolveWindow, type DateRange, type Window } from '@/lib/window'
 
 export const DEFAULT_BENCHMARK = 'Alpha Equity'
-export const DEFAULT_STRATEGY = 'Gamma Momentum'
+export const DEFAULT_STRATEGIES: StrategySlots = ['Gamma Momentum', null, null, null, null]
 
-/** Fields every chart card has: Benchmark, Strategy and Window. Cards extend this shape. */
+/** The Strategies by slot, which may all be free. */
+const strategySlots = z.array(z.string().nullable()).length(MAX_STRATEGIES)
+
+/** Fields every chart card has: Benchmark, Strategies and Window. Cards extend this shape. */
 export const windowShape = {
   benchmark: z.string().min(1, 'Choose a Benchmark'),
-  strategy: z.string().min(1, 'Choose a Strategy'),
+  strategies: strategySlots.refine((slots) => slots.some((s) => s !== null), 'Choose a Strategy'),
   preset: z.enum(WINDOW_CHOICES),
   start: z.string(),
   end: z.string(),
@@ -37,7 +41,7 @@ export function refineWindow(available: DateRange) {
 export function defaultWindowValues(available: DateRange): WindowValues {
   return {
     benchmark: DEFAULT_BENCHMARK,
-    strategy: DEFAULT_STRATEGY,
+    strategies: DEFAULT_STRATEGIES,
     preset: DEFAULT_PRESET,
     start: available.start,
     end: available.end,
@@ -62,17 +66,17 @@ export function useAppliedValues<S extends z.ZodType>(schema: S, values: unknown
 }
 
 /**
- * The Benchmark, Strategy and Window form every chart card starts from: the form itself, the last
+ * The Benchmark, Strategies and Window form every chart card starts from: the form itself, the last
  * valid selection, and that selection's Window resolved to concrete dates.
  *
- * With `optionalIndices`, either Index may be left empty, but not both.
+ * With `optionalIndices`, the Benchmark may be None or the Strategies empty, but not both.
  */
 export function useWindowForm(available: DateRange, { optionalIndices = false } = {}) {
-  const shape = optionalIndices ? { ...windowShape, benchmark: z.string(), strategy: z.string() } : windowShape
+  const shape = optionalIndices ? { ...windowShape, benchmark: z.string(), strategies: strategySlots } : windowShape
   const schema = z.object(shape).superRefine((v, ctx) => {
     refineWindow(available)(v, ctx)
-    if (optionalIndices && !v.benchmark && !v.strategy) {
-      ctx.addIssue({ code: 'custom', path: ['strategy'], message: 'Choose a Benchmark or a Strategy' })
+    if (optionalIndices && !v.benchmark && v.strategies.every((s) => s === null)) {
+      ctx.addIssue({ code: 'custom', path: ['strategies'], message: 'Choose a Benchmark or a Strategy' })
     }
   })
   const form = useForm({

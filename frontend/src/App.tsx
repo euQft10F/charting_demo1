@@ -21,7 +21,7 @@ export default function App() {
           Performance <span className="text-primary">Charting</span>
         </h1>
         <p className="text-sm text-muted-foreground">
-          Compare a Strategy against a Benchmark over any Window.
+          Compare up to five Strategies against a Benchmark over any Window.
         </p>
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">

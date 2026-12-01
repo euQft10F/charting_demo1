@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react'
 
 import { shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, strategyColor, withOpacity } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
@@ -40,11 +40,13 @@ interface DrawdownChartProps {
   benchmark?: number[]
   /** Strategy Drawdown in %; undefined when no Strategy is chosen. */
   strategy?: number[]
+  /** The Strategy's slot, which picks its colour. */
+  strategySlot: number
   axisSide: AxisSide
 }
 
 /** The Drawdown Chart: both Drawdowns, overlaid. */
-export function DrawdownChart({ dates, benchmark, strategy, axisSide }: DrawdownChartProps) {
+export function DrawdownChart({ dates, benchmark, strategy, strategySlot, axisSide }: DrawdownChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
 
@@ -61,10 +63,8 @@ export function DrawdownChart({ dates, benchmark, strategy, axisSide }: Drawdown
         BaselineSeries,
         drawdownSeriesOptions(CHART_THEME.benchmark, CHART_THEME.benchmarkFill),
       ),
-      strategy: chart.addSeries(
-        BaselineSeries,
-        drawdownSeriesOptions(CHART_THEME.strategy, CHART_THEME.strategyFill),
-      ),
+      // Coloured by the effect below.
+      strategy: chart.addSeries(BaselineSeries, drawdownSeriesOptions('transparent', 'transparent')),
     }
     return () => {
       chart.remove()
@@ -77,6 +77,13 @@ export function DrawdownChart({ dates, benchmark, strategy, axisSide }: Drawdown
     const h = handles.current!
     showSingleAxis(h.chart, axisSide, [h.benchmark, h.strategy])
   }, [axisSide])
+
+  useEffect(() => {
+    const color = strategyColor(strategySlot)
+    handles.current!.strategy.applyOptions(
+      drawdownSeriesOptions(color, withOpacity(color, CHART_THEME.strategyFillOpacity)),
+    )
+  }, [strategySlot])
 
   useEffect(() => {
     handles.current!.benchmark.setData(benchmark ? toData(dates, benchmark) : [])

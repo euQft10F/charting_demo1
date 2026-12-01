@@ -9,6 +9,7 @@ import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import { cumulativeDifference } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
+import { selectedStrategies } from '@/lib/strategies'
 import { useWindowForm } from '@/lib/window-form'
 
 interface ComparisonCardProps extends CardProps {
@@ -21,15 +22,18 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
   const [rebased, setRebased] = useState(false)
   const [logScale, setLogScale] = useState(false)
 
-  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, applied.strategy, range, rebased)
+  const strategies = selectedStrategies(applied.strategies)
+  const strategyNames = strategies.map((s) => s.name)
+  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
 
-  // Cumulative Difference ignores Rebase, so toggling Rebase leaves it untouched.
-  const difference = sliced && cumulativeDifference(sliced.benchmark.values, sliced.strategy.values)
+  // For the first Strategy only, for now. It ignores Rebase, so toggling Rebase leaves it untouched.
+  const difference = sliced && cumulativeDifference(sliced.benchmark.values, sliced.strategies[0].values)
+  const strategyLines = shown && strategies.map((s, i) => ({ ...s, levels: shown.strategies[i] }))
 
   return (
     <ChartCard
       title="Comparison Chart"
-      description="Levels of the Benchmark and Strategy over the Window, with their Cumulative Difference."
+      description="Levels of the Benchmark and Strategies over the Window, with the first Strategy's Cumulative Difference."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <WindowFields control={form.control} indices={history.indices} />
@@ -45,19 +49,19 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       legend={
         sliced && {
           benchmark: sliced.benchmark.name,
-          strategy: sliced.strategy.name,
-          extras: [{ color: CHART_THEME.difference, label: 'Cumulative Difference (%)' }],
+          strategies,
+          extras: [{ color: CHART_THEME.difference, label: `Cumulative Difference, ${strategies[0].name} (%)` }],
         }
       }
       isFetching={levels.isFetching}
       error={levels.error}
       emptyReason={sliced && sliced.dates.length < 2 ? 'Not enough data in this Window.' : undefined}
     >
-      {sliced && shown && difference && (
+      {sliced && shown && strategyLines && difference && (
         <ComparisonChart
           dates={sliced.dates}
           benchmark={shown.benchmark}
-          strategy={shown.strategy}
+          strategies={strategyLines}
           difference={difference}
           logScale={logScale}
           axisSide={axisSide}

@@ -10,21 +10,30 @@ import { useEffect, useRef } from 'react'
 
 import { shadedAreaOptions, themedChartOptions, toData } from '@/charts/lightweight'
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, strategyColor } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
   benchmark: ISeriesApi<'Line'>
-  strategy: ISeriesApi<'Line'>
+  /** One Level line per Strategy, by name. */
+  strategies: Map<string, ISeriesApi<'Line'>>
   difference: ISeriesApi<'Baseline'>
+}
+
+/** A Strategy's Levels on the chart, drawn in its slot colour. */
+export interface StrategyLine {
+  name: string
+  slot: number
+  /** Levels, rebased or raw. */
+  levels: number[]
 }
 
 interface ComparisonChartProps {
   dates: string[]
   /** Benchmark Levels, rebased or raw. */
   benchmark: number[]
-  /** Strategy Levels, rebased or raw. */
-  strategy: number[]
+  /** The Strategies in slot order. */
+  strategies: StrategyLine[]
   /** Cumulative Difference in %. */
   difference: number[]
   /** Log (true) or linear (false) Level axis. */
@@ -33,17 +42,19 @@ interface ComparisonChartProps {
   axisSide: AxisSide
 }
 
-/** The Comparison Chart: Levels plus the Cumulative Difference. */
+/** The Comparison Chart: the Levels of the Benchmark and every Strategy, plus a Cumulative Difference. */
 export function ComparisonChart({
   dates,
   benchmark,
-  strategy,
+  strategies,
   difference,
   logScale,
   axisSide,
 }: ComparisonChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const handles = useRef<ChartHandles>(null)
+  // Where Level lines go, read when a Strategy's line is added after the Axis Side was set.
+  const levelSide = useRef(axisSide)
 
   useEffect(() => {
     const chart = createChart(container.current!, themedChartOptions())
@@ -56,7 +67,7 @@ export function ComparisonChart({
       chart,
       difference: differenceSeries,
       benchmark: chart.addSeries(LineSeries, { color: CHART_THEME.benchmark, lineWidth: 2 }),
-      strategy: chart.addSeries(LineSeries, { color: CHART_THEME.strategy, lineWidth: 2 }),
+      strategies: new Map(),
     }
     return () => {
       chart.remove()
@@ -69,8 +80,8 @@ export function ComparisonChart({
   useEffect(() => {
     const h = handles.current!
     const differenceSide = oppositeSide(axisSide)
-    h.benchmark.applyOptions({ priceScaleId: axisSide })
-    h.strategy.applyOptions({ priceScaleId: axisSide })
+    levelSide.current = axisSide
+    for (const line of [h.benchmark, ...h.strategies.values()]) line.applyOptions({ priceScaleId: axisSide })
     h.difference.applyOptions({ priceScaleId: differenceSide })
     h.chart
       .priceScale(axisSide)
@@ -78,13 +89,30 @@ export function ComparisonChart({
     h.chart.priceScale(differenceSide).applyOptions({ mode: PriceScaleMode.Normal })
   }, [axisSide, logScale])
 
-  // One effect per series, so toggling Rebase only replaces the two Level series.
+  // Toggling Rebase only replaces the Level lines, not the Cumulative Difference.
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
+  // Strategies added since the last render get a line, removed ones lose theirs. Lines are added
+  // after the Benchmark's, so they draw on top of it.
   useEffect(() => {
-    handles.current!.strategy.setData(toData(dates, strategy))
-  }, [dates, strategy])
+    const h = handles.current!
+    const names = new Set(strategies.map((s) => s.name))
+    for (const [name, line] of h.strategies) {
+      if (names.has(name)) continue
+      h.chart.removeSeries(line)
+      h.strategies.delete(name)
+    }
+    for (const { name, slot, levels } of strategies) {
+      let line = h.strategies.get(name)
+      if (!line) {
+        line = h.chart.addSeries(LineSeries, { lineWidth: 2, priceScaleId: levelSide.current })
+        h.strategies.set(name, line)
+      }
+      line.applyOptions({ color: strategyColor(slot) })
+      line.setData(toData(dates, levels))
+    }
+  }, [dates, strategies])
   useEffect(() => {
     handles.current!.difference.setData(toData(dates, difference))
   }, [dates, difference])

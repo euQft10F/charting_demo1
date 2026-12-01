@@ -13,7 +13,7 @@ import { useEffect, useRef } from 'react'
 import { showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, strategyColor } from '@/lib/colors'
 
 interface ChartHandles {
   chart: IChartApi
@@ -72,6 +72,8 @@ interface DrawdownPeriodsChartProps {
   benchmark: number[]
   /** Strategy Levels, rebased or raw. */
   strategy: number[]
+  /** The Strategy's slot, which picks its colour. */
+  strategySlot: number
   /** Drawdown Periods to shade, peak to trough. */
   periods: DrawdownPeriod[]
   axisSide: AxisSide
@@ -82,6 +84,7 @@ export function DrawdownPeriodsChart({
   dates,
   benchmark,
   strategy,
+  strategySlot,
   periods,
   axisSide,
 }: DrawdownPeriodsChartProps) {
@@ -96,7 +99,8 @@ export function DrawdownPeriodsChart({
     handles.current = {
       chart,
       benchmark: benchmarkSeries,
-      strategy: chart.addSeries(LineSeries, { color: CHART_THEME.strategy, lineWidth: 2 }),
+      // Coloured by the effect below.
+      strategy: chart.addSeries(LineSeries, { lineWidth: 2 }),
       bands,
     }
     return () => {
@@ -110,6 +114,10 @@ export function DrawdownPeriodsChart({
     const h = handles.current!
     showSingleAxis(h.chart, axisSide, [h.benchmark, h.strategy])
   }, [axisSide])
+
+  useEffect(() => {
+    handles.current!.strategy.applyOptions({ color: strategyColor(strategySlot) })
+  }, [strategySlot])
 
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
