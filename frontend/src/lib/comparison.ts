@@ -44,10 +44,10 @@ export function cumulativeDifferences(
 }
 
 /**
- * The index, among the Strategies on show, of the one chosen as the Reference; null (the Benchmark)
+ * The position, among the Strategies on show, of the one chosen as the Reference; null (the Benchmark)
  * when none is chosen, or while the chosen one is not on show because its Levels are still loading.
  */
-export function referenceIndex(onShow: { name: string }[], chosen: string | null): number | null {
-  const index = onShow.findIndex((s) => s.name === chosen)
-  return index === -1 ? null : index
+export function referencePosition(onShow: { name: string }[], chosen: string | null): number | null {
+  const position = onShow.findIndex((s) => s.name === chosen)
+  return position === -1 ? null : position
 }

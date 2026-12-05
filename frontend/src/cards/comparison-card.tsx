@@ -7,7 +7,7 @@ import { LabelledCheckbox } from '@/components/labelled-checkbox'
 import { ReferenceField } from '@/components/reference-field'
 import { WindowFields } from '@/components/window-fields'
 import type { AxisSide } from '@/lib/axis-side'
-import { cumulativeDifferences, referenceIndex } from '@/lib/comparison'
+import { cumulativeDifferences, referencePosition } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
 import { useWindowForm } from '@/lib/window-form'
 
@@ -27,12 +27,12 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
   const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategies, range, rebased)
 
   // A Reference Strategy that is no longer selected, or not on show yet, falls back to the Benchmark.
-  const referenceAt = sliced ? referenceIndex(sliced.strategies, reference) : null
-  const activeReference = referenceAt === null ? null : reference
+  const position = sliced ? referencePosition(sliced.strategies, reference) : null
+  const activeReference = position === null ? null : reference
   // Computed from `sliced`, not `shown`, so toggling Rebase leaves the Cumulative Differences untouched.
   const differences =
     sliced &&
-    cumulativeDifferences(sliced.benchmark.values, sliced.strategies.map((s) => s.values), referenceAt)
+    cumulativeDifferences(sliced.benchmark.values, sliced.strategies.map((s) => s.values), position)
   const strategyComparisons =
     shown &&
     differences &&

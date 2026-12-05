@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cumulativeDifference, cumulativeDifferences, rebase, referenceIndex } from '@/lib/comparison'
+import { cumulativeDifference, cumulativeDifferences, rebase, referencePosition } from '@/lib/comparison'
 
 describe('rebase', () => {
   it('rescales Levels so the first day of the Window is 100', () => {
@@ -84,18 +84,18 @@ describe('cumulativeDifferences', () => {
   })
 })
 
-describe('referenceIndex', () => {
+describe('referencePosition', () => {
   const onShow = [{ name: 'B' }, { name: 'D' }]
 
   it('finds the Strategy chosen as the Reference among the Strategies on show', () => {
-    expect(referenceIndex(onShow, 'D')).toBe(1)
+    expect(referencePosition(onShow, 'D')).toBe(1)
   })
 
   it('is null, for the Benchmark, when no Strategy is chosen', () => {
-    expect(referenceIndex(onShow, null)).toBeNull()
+    expect(referencePosition(onShow, null)).toBeNull()
   })
 
   it('is null while the chosen Strategy is not on show', () => {
-    expect(referenceIndex(onShow, 'C')).toBeNull()
+    expect(referencePosition(onShow, 'C')).toBeNull()
   })
 })
