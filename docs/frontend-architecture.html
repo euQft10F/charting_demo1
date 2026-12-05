@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontend architecture: Performance Charting</title>
+<style>
+  :root {
+    --bg: #cfcfcf; --card: #ffffff; --primary: #d0202e; --text: #222; --muted: #666;
+    --line: #e4e4e4; --code: #f6f6f6; --grey: #8a8a8a; --blue: #257de0; --teal: #00a088; --amber: #e8a000; --violet: #7a3fd0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--card); border-bottom: 4px solid var(--primary); padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { color: var(--primary); }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
+  nav a { color: var(--primary); text-decoration: none; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 22px; }
+  section { background: var(--card); border-radius: 10px; padding: 20px 22px; }
+  h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  h2 small { color: var(--primary); font-weight: 600; margin-right: 6px; }
+  .lede { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  h3 { font-size: 15px; margin: 16px 0 6px; }
+  pre { background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto;
+    font: 13px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; margin: 8px 0; }
+  code { font: 13px ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--code);
+    padding: 1px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; }
+  .c { color: #888; }
+  .k { color: var(--primary); font-weight: 600; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .tile b { display: block; margin-bottom: 2px; }
+  .tile p { margin: 0; font-size: 13.5px; color: #444; }
+  .tile.red { border-left: 4px solid var(--primary); }
+  .tile.blue { border-left: 4px solid var(--blue); }
+  .tile.teal { border-left: 4px solid var(--teal); }
+  .tile.amber { border-left: 4px solid var(--amber); }
+  .tile.violet { border-left: 4px solid var(--violet); }
+  .tile.grey { border-left: 4px solid var(--grey); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: #f1f1f1; color: #555; white-space: nowrap; }
+  .pill.lw { background: #e8f1fc; color: #1a5fae; }
+  .pill.ec { background: #e3f5f2; color: #007563; }
+  .pill.fe { background: #fde8ea; color: var(--primary); }
+  .mermaid { display: flex; justify-content: center; margin: 8px 0; }
+  .two { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; font-size: 13px; }
+  .swatches span { display: flex; align-items: center; gap: 6px; }
+  .swatches i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .slots { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 4px; font-size: 12.5px; margin: 8px 0; }
+  .slots div { padding: 5px 8px; border-radius: 5px; background: #f4f4f4; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slots .h { background: none; text-align: left; color: var(--muted); }
+  .slots .s0 { background: #d0202e; color: #fff; } .slots .s1 { background: #257de0; color: #fff; }
+  .slots .s2 { background: #e8a000; color: #fff; } .slots .s3 { background: #00a088; color: #fff; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } main { padding: 14px; } section { padding: 16px; } }
+  footer { text-align: center; color: #555; font-size: 12.5px; padding: 0 0 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Performance <span>Charting</span> · Frontend</h1>
+  <p>React 19 · TypeScript · Vite · TanStack Query · react-hook-form + zod · shadcn/ui · Lightweight Charts + ECharts — <code>frontend/src/</code></p>
+  <nav>
+    <a href="#big-picture">Big picture</a><a href="#layers">Layers</a><a href="#tree">Component tree</a>
+    <a href="#where">Where maths happens</a><a href="#flow">Data flow</a><a href="#loading">Loading behaviour</a>
+    <a href="#slots">Colour slots</a><a href="#charts">Chart lifecycle</a><a href="#approaches">Approaches</a>
+    <a href="backend-architecture.html">→ Backend report</a>
+  </nav>
+</header>
+
+<main>
+
+<section id="big-picture">
+  <h2><small>1</small>The big picture</h2>
+  <p class="lede">One page, five independent chart cards. Each card owns its own Benchmark / Strategies / Window form; only the Axis Side is shared. Server state lives in TanStack Query; nothing is refetched once loaded.</p>
+  <pre class="mermaid">
+flowchart TB
+  App["App.tsx<br/>useIndices() · axisSide state"] --> C1["Comparison"] & C2["Drawdown"] & C3["Drawdown Periods"] & C4["Performance Buckets"] & C5["Drawdown Performance"]
+  C1 & C2 & C3 & C4 & C5 --> Q["lib/queries.ts<br/>TanStack Query hooks"]
+  Q --> A["lib/api.ts<br/>fetch + zod parse"]
+  A -->|"/api/* (Vite proxy → :8000)"| BE[("FastAPI backend")]
+  C1 & C2 & C3 --> LW["Lightweight Charts<br/>time series"]
+  C4 & C5 --> EC["Apache ECharts<br/>grouped bars"]
+  style BE fill:#f6f6f6,stroke:#8a8a8a
+  style LW fill:#e8f1fc,stroke:#257de0
+  style EC fill:#e3f5f2,stroke:#00a088
+  style App fill:#fde8ea,stroke:#d0202e
+  </pre>
+</section>
+
+<section id="layers">
+  <h2><small>2</small>Layers and folders</h2>
+  <p class="lede">Dependencies point downward: cards compose everything; <code>lib/</code> holds pure, tested logic and the data hooks; <code>charts/</code> wraps the imperative chart libraries.</p>
+  <div class="two">
+<pre>src/
+├── <span class="k">App.tsx</span>          <span class="c"># bootstrap, shared Axis Side, the 5 cards</span>
+├── <span class="k">cards/</span>           <span class="c"># one per chart: form + queries + chart</span>
+│   ├── bars-card.tsx   <span class="c"># shared shell for both bar charts</span>
+│   └── *-card.tsx
+├── <span class="k">charts/</span>          <span class="c"># React wrappers around chart libraries</span>
+│   ├── lightweight.ts  <span class="c"># theme + series option helpers</span>
+│   ├── strategy-series.ts <span class="c"># add/remove/update one series per Strategy</span>
+│   └── *-chart.tsx
+├── <span class="k">components/</span>      <span class="c"># ChartCard shell, form fields</span>
+│   └── ui/             <span class="c"># shadcn/ui primitives (generated)</span>
+└── <span class="k">lib/</span>
+    ├── api.ts          <span class="c"># fetchers + zod schemas (mirror Pydantic)</span>
+    ├── queries.ts      <span class="c"># TanStack Query hooks</span>
+    ├── window-form.ts  <span class="c"># useWindowForm: form, validation, applied values</span>
+    ├── window.ts       <span class="c"># presets → dates, slicing Levels</span>
+    ├── strategies.ts   <span class="c"># colour slots</span>
+    ├── comparison.ts   <span class="c"># Rebase, Cumulative Difference</span>
+    └── colors.ts       <span class="c"># CHART_THEME: the one palette</span></pre>
+    <div class="grid" style="grid-template-columns:1fr">
+      <div class="tile red"><b>cards/ — composition</b><p>Calls <code>useWindowForm</code>, the query hooks and local <code>useState</code> toggles; hands plain arrays to a chart inside a <code>ChartCard</code>.</p></div>
+      <div class="tile blue"><b>charts/ — rendering</b><p>Receive ready-to-draw data. Create the library chart once, then push changes into it through small effects.</p></div>
+      <div class="tile amber"><b>lib/ — logic & data</b><p>Pure functions with <code>*.test.ts</code> beside them (Vitest), plus the hooks that talk to the backend.</p></div>
+      <div class="tile grey"><b>components/ — UI shell</b><p><code>ChartCard</code> gives every chart the same title, controls, legend, spinner, error/empty message and full-screen toggle.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="tree">
+  <h2><small>3</small>Component tree</h2>
+  <p class="lede">Every card has the same shape. The Comparison card is the fullest example.</p>
+  <div class="two">
+<pre>&lt;App&gt;                               <span class="c">useIndices() → names + date range</span>
+  axisSide: 'left' | 'right'
+  &lt;ComparisonCard history axisSide onAxisSideChange&gt;
+    useWindowForm(history)          <span class="c">→ benchmark, strategies, range</span>
+    useState: rebased, logScale, showDifference, reference
+    useWindowLevels(...)            <span class="c">→ levels, sliced, shown</span>
+    cumulativeDifferences(...)      <span class="c">in the browser</span>
+    &lt;ChartCard title legend isFetching error emptyReason&gt;
+      controls:
+        &lt;WindowFields&gt;              <span class="c">Benchmark · Strategies · Window</span>
+        &lt;ReferenceField&gt; &lt;LabelledCheckbox&gt;×4
+      &lt;ComparisonChart dates benchmark strategies …&gt;
+  &lt;DrawdownCard&gt;                    <span class="c">Benchmark may be None</span>
+  &lt;DrawdownPeriodsCard&gt;
+  &lt;PerformanceBucketsCard&gt;  → &lt;BarsCard&gt; → &lt;BarChart&gt;
+  &lt;DrawdownPerformanceCard&gt; → &lt;BarsCard&gt; → &lt;BarChart&gt;</pre>
+    <div>
+      <h3 style="margin-top:0">ChartCard states</h3>
+      <div class="scroll">
+      <table>
+        <tr><th>State</th><th>What shows</th></tr>
+        <tr><td>First load</td><td>Spinner overlay, no chart yet</td></tr>
+        <tr><td>Refetching</td><td>Previous chart stays, spinner overlay on top</td></tr>
+        <tr><td>Error</td><td>“Could not load chart: …” (backend's <code>detail</code>)</td></tr>
+        <tr><td>Too little data</td><td><code>emptyReason</code> message, e.g. Window too short</td></tr>
+        <tr><td>Full screen</td><td>Card goes <code>fixed inset-0</code>; Esc closes; placeholder keeps page height</td></tr>
+      </table>
+      </div>
+      <p class="lede" style="margin-top:10px">Legend is drawn by the card (not the libraries): Benchmark grey, then Strategies in slot colours.</p>
+    </div>
+  </div>
+</section>
+
+<section id="where">
+  <h2><small>4</small>Where the maths happens</h2>
+  <p class="lede">A deliberate split: anything cheap and interactive on Levels runs in the browser; algorithms defined in the GLOSSARY run on the backend.</p>
+  <div class="scroll">
+  <table>
+    <tr><th>Card</th><th>Fetches</th><th>Computed in browser</th><th>Library</th></tr>
+    <tr><td><b>Comparison</b></td><td><code>/levels</code> per Index (full history)</td><td><span class="pill fe">slice Window</span> <span class="pill fe">Rebase</span> <span class="pill fe">Cumulative Difference</span></td><td><span class="pill lw">Lightweight</span></td></tr>
+    <tr><td><b>Drawdown</b></td><td><code>/drawdowns</code></td><td>—</td><td><span class="pill lw">Lightweight</span></td></tr>
+    <tr><td><b>Drawdown Periods</b></td><td><code>/levels</code> + <code>/drawdown-periods</code></td><td><span class="pill fe">slice Window</span> <span class="pill fe">Rebase</span></td><td><span class="pill lw">Lightweight</span> + band primitive</td></tr>
+    <tr><td><b>Performance Buckets</b></td><td><code>/performance-buckets</code></td><td>—</td><td><span class="pill ec">ECharts</span></td></tr>
+    <tr><td><b>Drawdown Performance</b></td><td><code>/drawdown-performance</code></td><td>—</td><td><span class="pill ec">ECharts</span></td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="flow">
+  <h2><small>5</small>From a form change to pixels</h2>
+  <p class="lede">The form validates on every change, but charts only follow <em>valid</em> selections; the query key does the rest.</p>
+  <pre class="mermaid">
+sequenceDiagram
+  participant U as User
+  participant F as useWindowForm
+  participant Q as TanStack Query
+  participant API as lib/api.ts
+  participant Ch as Chart
+  U->>F: pick Strategy / Window preset / dates
+  F->>F: zod schema (Custom Window checks)
+  alt invalid (e.g. end before start)
+    F-->>Ch: keep last applied values: chart unchanged
+  else valid
+    F->>F: applied = values · resolveWindow(preset) → {start,end}
+    F->>Q: new query key [name, benchmark, strategies, start, end, …]
+    alt key already cached
+      Q-->>Ch: data at once (staleTime ∞)
+    else not cached
+      Q->>API: fetch with AbortSignal (old request cancelled)
+      API->>API: zod.parse(json)
+      API-->>Q: typed data
+      Q-->>Ch: data → effects update the chart
+    end
+  end
+  </pre>
+  <div class="two">
+<pre><span class="c">// lib/window.ts: Window presets resolve to dates</span>
+resolveWindow(choice, available)
+  Custom → { start, end } as typed
+  Max    → whole history
+  1W/1M/3M/1Y/5Y → latest date minus Lookback
+                    (clamped to history start;
+                     month maths clamps Mar 31 → Feb 28)</pre>
+<pre><span class="c">// lib/window-form.ts</span>
+useAppliedValues(schema, values)
+  if values parse and differ from applied
+    applied = values          <span class="c">// charts follow</span>
+  return applied              <span class="c">// else keep the last valid</span></pre>
+  </div>
+</section>
+
+<section id="loading">
+  <h2><small>6</small>Loading behaviour: never flash an empty chart</h2>
+  <p class="lede">Each query is tuned so the previous chart stays on screen while new data loads, unless showing stale data would be wrong.</p>
+  <div class="grid">
+    <div class="tile blue"><b>Levels: cached per Index</b><p><code>useQueries</code> with one <code>['levels', name]</code> query per Index. Adding or swapping a Strategy only fetches that one; the rest come from cache. Any Window is a local slice.</p></div>
+    <div class="tile blue"><b>Levels: last complete set kept</b><p>A brand-new Index has no previous data, so <code>useLevels</code> remembers the last complete set (<code>levelsOnShow</code>) and the chart keeps showing it until all arrive.</p></div>
+    <div class="tile teal"><b>Backend charts: keepPreviousData</b><p>Drawdowns, Buckets and Drawdown Performance keep the old response as placeholder while the new key loads.</p></div>
+    <div class="tile amber"><b>Except Drawdown Period bands</b><p>Old bands would sit on the wrong dates, so they are <em>not</em> kept; <code>periodsToShade</code> also hides them while the Levels on show are another Benchmark's.</p></div>
+    <div class="tile grey"><b>Match by name, not position</b><p>While old Levels are on show, the selection and the series can differ. <code>withSlots</code> pairs them by name and drops mismatches; the Reference falls back to the Benchmark.</p></div>
+    <div class="tile grey"><b>Never refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code>: the backend's data never changes while it runs. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
+  </div>
+</section>
+
+<section id="slots">
+  <h2><small>7</small>Strategy colour slots</h2>
+  <p class="lede">A Strategy keeps its colour for as long as it is selected. The form stores Strategies as five slots, not a list.</p>
+  <div class="swatches">
+    <span><i style="background:#8a8a8a"></i>Benchmark</span>
+    <span><i style="background:#d0202e"></i>slot 1</span><span><i style="background:#257de0"></i>slot 2</span>
+    <span><i style="background:#e8a000"></i>slot 3</span><span><i style="background:#00a088"></i>slot 4</span>
+    <span><i style="background:#7a3fd0"></i>slot 5</span>
+  </div>
+  <div class="two">
+    <div>
+      <div class="slots">
+        <div class="h">add Gamma, Delta, Zeta</div><div class="s0">Gamma</div><div class="s1">Delta</div><div class="s2">Zeta</div><div></div><div></div>
+        <div class="h">remove Delta</div><div class="s0">Gamma</div><div></div><div class="s2">Zeta</div><div></div><div></div>
+        <div class="h">add Beta</div><div class="s0">Gamma</div><div class="s1">Beta</div><div class="s2">Zeta</div><div></div><div></div>
+      </div>
+      <p class="lede">Zeta stays amber throughout; Beta takes the lowest free slot.</p>
+    </div>
+<pre><span class="c">// lib/strategies.ts</span>
+addStrategy(slots, name)    <span class="c">// lowest free slot</span>
+removeStrategy(slots, name) <span class="c">// free it, others stay</span>
+selectedStrategies(slots)   <span class="c">// → [{ name, slot }] in slot order</span>
+chooseBenchmark(sel, name)  <span class="c">// a Strategy promoted to Benchmark leaves</span>
+                            <span class="c">// the Strategies; if it was the only one,</span>
+                            <span class="c">// the old Benchmark takes its place</span></pre>
+  </div>
+</section>
+
+<section id="charts">
+  <h2><small>8</small>Chart lifecycle</h2>
+  <p class="lede">Both libraries are imperative. Each chart component creates its chart once and then updates it in narrow effects, so toggles never reset zoom or rebuild the chart. See <code>docs/adr/0001</code> for why there are two libraries.</p>
+  <div class="two">
+    <div>
+      <h3 style="margin-top:0"><span class="pill lw">Lightweight Charts</span> e.g. ComparisonChart</h3>
+<pre>effect []              createChart(themed options)
+                       add Benchmark line, StrategySeries
+                       cleanup: chart.remove()
+effect [showDifference] add / remove lower pane
+effect [axisSide, log]  only change options
+effect [dates, benchmark]    benchmark.setData
+effect [dates, strategies]   levels.sync(...)
+effect [dates]          fit time axis <span class="c">// only on Window change</span></pre>
+<pre><span class="c">// charts/strategy-series.ts</span>
+StrategySeries.sync(dates, strategies, axisSide)
+  remove series of Strategies no longer selected
+  add a series for each new Strategy (draws on top)
+  every series: slot colour, axis side, setData</pre>
+    </div>
+    <div>
+      <h3 style="margin-top:0"><span class="pill ec">ECharts</span> BarChart (shared by both bar cards)</h3>
+<pre>effect []   init(element)
+            ResizeObserver → instance.resize()
+            cleanup: dispose()
+effect [categories, benchmark, strategies, axisSide]
+            setOption(whole option, notMerge)
+            <span class="c">// nothing zooms, so replace everything</span></pre>
+      <h3>Library-specific touches</h3>
+      <div class="scroll">
+      <table>
+        <tr><td>Drawdown</td><td>Custom autoscale caps the axis at 0</td></tr>
+        <tr><td>Drawdown Periods</td><td>Series primitive draws the grey bands</td></tr>
+        <tr><td>Comparison</td><td>Two panes; log scale on Levels pane only</td></tr>
+        <tr><td>Bars</td><td><code>markLine</code> for the 0 line; HTML tooltip in card style</td></tr>
+      </table>
+      </div>
+    </div>
+  </div>
+  <p class="lede" style="margin-top:12px">The React Compiler (Babel preset in <code>vite.config.ts</code>) memoises components and hooks, so there's no hand-written <code>useMemo</code>. Stable array identities are what keep the effects above from re-running, for example the time axis doesn't refit when only Rebase changes.</p>
+</section>
+
+<section id="approaches">
+  <h2><small>9</small>Approaches worth knowing</h2>
+  <div class="grid">
+    <div class="tile red"><b>Independent cards</b><p>Each card has its own form, so charts can compare different selections side by side. The shared state is just <code>axisSide</code>, which lives in <code>App</code> and resets on reload.</p></div>
+    <div class="tile blue"><b>Validate at the boundary</b><p>Every response goes through a zod schema mirroring the Pydantic model. Form input goes through zod too, via react-hook-form's resolver.</p></div>
+    <div class="tile teal"><b>One palette</b><p><code>CHART_THEME</code> in <code>lib/colors.ts</code> styles both libraries and the legend. Checked with a palette validator; the legend is always shown because some pairs are borderline for colour-blind readers.</p></div>
+    <div class="tile amber"><b>GLOSSARY names in code</b><p>Benchmark, Strategy, Window, Rebase, Reference, Drawdown Period: the code, UI labels and docs use the same words.</p></div>
+    <div class="tile violet"><b>Pure logic, tested</b><p><code>window</code>, <code>strategies</code>, <code>comparison</code>, <code>drawdown-periods</code>, <code>api</code> and <code>strategy-series</code> have Vitest tests next to them.</p></div>
+    <div class="tile grey"><b>Tooling</b><p>Vite + Tailwind v4 + shadcn/ui; oxlint; <code>tsc -b</code> typecheck; dev proxy <code>/api → 127.0.0.1:8000</code>.</p></div>
+  </div>
+<pre>npm run dev · npm run typecheck · npm run lint · npm test</pre>
+</section>
+
+</main>
+<footer>Generated from the code at commit fce00ff · see also GLOSSARY.md and docs/adr/</footer>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
+  mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
+    primaryColor: '#f6f6f6', primaryBorderColor: '#8a8a8a', primaryTextColor: '#222',
+    lineColor: '#8a8a8a', fontFamily: 'system-ui, sans-serif', fontSize: '13px' } })
+</script>
+</body>
+</html>

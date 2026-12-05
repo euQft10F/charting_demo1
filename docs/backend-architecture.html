@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend architecture: Performance Charting</title>
+<style>
+  :root {
+    --bg: #cfcfcf; --card: #ffffff; --primary: #d0202e; --text: #222; --muted: #666;
+    --line: #e4e4e4; --code: #f6f6f6; --grey: #8a8a8a; --blue: #257de0; --teal: #00a088; --amber: #e8a000;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--card); border-bottom: 4px solid var(--primary); padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header h1 span { color: var(--primary); }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 13px; }
+  nav a { color: var(--primary); text-decoration: none; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 22px; }
+  section { background: var(--card); border-radius: 10px; padding: 20px 22px; }
+  h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  h2 small { color: var(--primary); font-weight: 600; margin-right: 6px; }
+  .lede { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  h3 { font-size: 15px; margin: 16px 0 6px; }
+  pre { background: var(--code); border-radius: 8px; padding: 12px 14px; overflow-x: auto;
+    font: 13px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; margin: 8px 0; }
+  code { font: 13px ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--code);
+    padding: 1px 5px; border-radius: 4px; }
+  pre code { background: none; padding: 0; }
+  .c { color: #888; }
+  .k { color: var(--primary); font-weight: 600; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .tile b { display: block; margin-bottom: 2px; }
+  .tile p { margin: 0; font-size: 13.5px; color: #444; }
+  .tile.red { border-left: 4px solid var(--primary); }
+  .tile.blue { border-left: 4px solid var(--blue); }
+  .tile.teal { border-left: 4px solid var(--teal); }
+  .tile.amber { border-left: 4px solid var(--amber); }
+  .tile.grey { border-left: 4px solid var(--grey); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .03em; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: #f1f1f1; color: #555; white-space: nowrap; }
+  .pill.win { background: #fde8ea; color: var(--primary); }
+  .mermaid { display: flex; justify-content: center; margin: 8px 0; }
+  .two { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } main { padding: 14px; } section { padding: 16px; } }
+  footer { text-align: center; color: #555; font-size: 12.5px; padding: 0 0 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Performance <span>Charting</span> · Backend</h1>
+  <p>FastAPI · Python 3.14 · pandas / NumPy · uv — <code>backend/app/</code></p>
+  <nav>
+    <a href="#big-picture">Big picture</a><a href="#files">Files</a><a href="#request">Request pipeline</a>
+    <a href="#endpoints">Endpoints</a><a href="#data">Synthetic data</a><a href="#algorithms">Algorithms</a>
+    <a href="#approaches">Approaches</a><a href="#tests">Tests</a>
+    <a href="frontend-architecture.html">→ Frontend report</a>
+  </nav>
+</header>
+
+<main>
+
+<section id="big-picture">
+  <h2><small>1</small>The big picture</h2>
+  <p class="lede">A stateless analytics service over one in-memory DataFrame. No database, no writes, no caching of results: every request slices the Window and computes the answer on the spot.</p>
+  <pre class="mermaid">
+flowchart LR
+  subgraph startup["At startup (once)"]
+    G["generate_dataset()<br/>6 Indices × ~1,513 business days<br/>seeded random walks + crashes"]
+  end
+  G -->|"@cache"| DF[("In-memory DataFrame<br/>rows = business days<br/>cols = Index names")]
+  FE["Frontend<br/>(Vite proxy /api)"] -->|"GET /api/…?start&end&benchmark&strategy…"| R["FastAPI route"]
+  DF -->|"Depends(get_dataset)"| R
+  R --> W["window_of()<br/>slice start…end"]
+  W --> C["drawdowns.py / buckets.py<br/>pandas maths"]
+  C --> S["Pydantic schema<br/>(schemas.py)"]
+  S -->|JSON| FE
+  style DF fill:#fde8ea,stroke:#d0202e
+  style FE fill:#eef4fd,stroke:#257de0
+  </pre>
+</section>
+
+<section id="files">
+  <h2><small>2</small>Where things live</h2>
+  <p class="lede">Five small modules. Routes are thin; domain maths sits in pure functions that take a pandas object and return plain values.</p>
+  <div class="two">
+<pre>backend/
+├── app/
+│   ├── <span class="k">main.py</span>       <span class="c"># routes + FastAPI dependencies (Dataset, Window)</span>
+│   ├── <span class="k">data.py</span>       <span class="c"># synthetic Index Levels, generated once</span>
+│   ├── <span class="k">drawdowns.py</span>  <span class="c"># Drawdown, Episodes, deepest Drawdown Periods</span>
+│   ├── <span class="k">buckets.py</span>    <span class="c"># Performance Buckets (quintile means)</span>
+│   └── <span class="k">schemas.py</span>    <span class="c"># Pydantic response models</span>
+├── tests/          <span class="c"># pytest: API + each algorithm</span>
+└── pyproject.toml  <span class="c"># fastapi, pandas, numpy, uvicorn; ruff, ty</span></pre>
+    <div class="grid" style="grid-template-columns:1fr">
+      <div class="tile red"><b>main.py — the HTTP edge</b><p>Declares query parameters with constraints, wires dependencies, validates names, shapes the response. No maths beyond simple ratios.</p></div>
+      <div class="tile blue"><b>drawdowns.py / buckets.py — the domain</b><p>Pure functions over <code>pd.Series</code> / <code>pd.DataFrame</code>. Named after GLOSSARY terms; tested through the API with hand-built data.</p></div>
+      <div class="tile grey"><b>data.py — the source</b><p>The only place data comes from. Swapping in real data means replacing <code>get_dataset()</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="request">
+  <h2><small>3</small>Life of a request</h2>
+  <p class="lede">Every analytics endpoint follows the same five steps, driven by FastAPI's dependency injection.</p>
+  <div class="two">
+<pre><span class="c"># GET /api/performance-buckets?start=2025-12-05&end=2026-12-04</span>
+<span class="c">#     &benchmark=Alpha Equity&strategy=Gamma Momentum&frequency=weekly</span>
+
+performance_buckets(window, benchmark, strategy, frequency)
+  <span class="k">Dataset</span>  = Depends(get_dataset)    <span class="c"># cached DataFrame</span>
+  <span class="k">Window</span>   = Depends(window_of)      <span class="c"># data.loc[start : end]</span>
+  <span class="k">Strategies</span> = Query(min 1, max 5)  <span class="c"># repeated ?strategy=</span>
+  require_known(window, names)       <span class="c"># 404 "Unknown Index: …"</span>
+  bucket_means(window, …)            <span class="c"># domain maths</span>
+  return BarsResponse(...)           <span class="c"># Pydantic → JSON</span></pre>
+    <pre class="mermaid">
+sequenceDiagram
+  participant FE as Frontend
+  participant API as FastAPI
+  participant Dep as Dependencies
+  participant Dom as Domain fn
+  FE->>API: GET with query params
+  API->>API: validate params (422 if bad)
+  API->>Dep: get_dataset() → window_of(start,end)
+  Dep-->>API: Window DataFrame
+  API->>API: require_known (404 if unknown)
+  API->>Dom: compute
+  Dom-->>API: lists of floats
+  API-->>FE: Pydantic model as JSON
+    </pre>
+  </div>
+</section>
+
+<section id="endpoints">
+  <h2><small>4</small>Endpoints</h2>
+  <p class="lede">Six GET endpoints. <span class="pill win">windowed</span> ones take <code>start</code>/<code>end</code> and compute over that slice only — so a Drawdown's running peak restarts on the Window's first day.</p>
+  <div class="scroll">
+  <table>
+    <tr><th>Endpoint</th><th>Inputs</th><th>Returns</th><th>Feeds chart</th></tr>
+    <tr><td><code>/api/indices</code></td><td>—</td><td>Index names, first and last date</td><td>App bootstrap (all cards)</td></tr>
+    <tr><td><code>/api/levels</code></td><td><code>names</code> (repeated)</td><td><b>Full history</b> of Levels, no Window</td><td>Comparison, Drawdown Periods (sliced in browser)</td></tr>
+    <tr><td><code>/api/drawdowns</code> <span class="pill win">windowed</span></td><td><code>strategy</code> ×1–5, optional <code>benchmark</code></td><td>Drawdown % per day, Benchmark may be null</td><td>Drawdown</td></tr>
+    <tr><td><code>/api/drawdown-periods</code> <span class="pill win">windowed</span></td><td><code>benchmark</code>, <code>n</code> 1–10 (default 2)</td><td>Peak→trough date spans, chronological</td><td>Drawdown Periods (shaded bands)</td></tr>
+    <tr><td><code>/api/drawdown-performance</code> <span class="pill win">windowed</span></td><td><code>benchmark</code>, <code>strategy</code> ×1–5, <code>n</code></td><td><code>BarsResponse</code>: one category per Period</td><td>Drawdown Performance</td></tr>
+    <tr><td><code>/api/performance-buckets</code> <span class="pill win">windowed</span></td><td><code>benchmark</code>, <code>strategy</code> ×1–5, <code>frequency</code></td><td><code>BarsResponse</code>: Worst, 2, 3, 4, Best</td><td>Performance Buckets</td></tr>
+  </table>
+  </div>
+  <h3>One shared shape for bar charts</h3>
+<pre>BarsResponse {
+  categories:     ["Worst", "2", "3", "4", "Best"]    <span class="c"># or "Jan 2022 – Sep 2022", …</span>
+  series:         [Benchmark, Strategy 1, …]           <span class="c"># series[i].values[j] ↔ categories[j]</span>
+  tooltip_titles: ["2022-01-04 – 2022-09-30", …] | null <span class="c"># longer hover label</span>
+}
+<span class="c"># Empty categories = "not enough data in this Window"; the frontend shows a message.</span></pre>
+</section>
+
+<section id="data">
+  <h2><small>5</small>Synthetic data</h2>
+  <p class="lede">Deterministic (seed 12), so every restart gives the same history ending today. Built to have visible, interesting drawdowns.</p>
+  <div class="two">
+<pre>generate_dataset(seed=12)
+  dates  = last 6 × 252 + 1 business days, ending today
+  market = normal noise (0.9% daily vol)
+  for each crash (start, length, move):       <span class="c"># 4 injected regimes</span>
+    spread move evenly over length days
+    recover 80% of it over the next 3 × length days
+  for each Index (drift, vol, beta):
+    returns = drift/252 + beta × market + own noise
+    levels  = 100 × cumulative product(1 + returns)</pre>
+    <div class="scroll">
+    <table>
+      <tr><th>Index</th><th>Drift</th><th>Vol</th><th>Beta</th></tr>
+      <tr><td>Alpha Equity</td><td>7%</td><td>17%</td><td>1.0</td></tr>
+      <tr><td>Beta Low Vol</td><td>5%</td><td>10%</td><td>0.6</td></tr>
+      <tr><td>Gamma Momentum</td><td>10%</td><td>22%</td><td>1.1</td></tr>
+      <tr><td>Delta Value</td><td>6%</td><td>19%</td><td>0.9</td></tr>
+      <tr><td>Epsilon Defensive</td><td>4%</td><td>8%</td><td>0.4</td></tr>
+      <tr><td>Zeta Growth</td><td>9%</td><td>25%</td><td>1.3</td></tr>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="algorithms">
+  <h2><small>6</small>The three algorithms</h2>
+  <p class="lede">All vectorised pandas; each takes only the Window's slice, so results depend on the Window chosen.</p>
+
+  <h3>Drawdown <span class="pill">drawdowns.drawdown</span></h3>
+<pre>drawdown(levels) = (levels / running max of levels − 1) × 100     <span class="c"># ≤ 0, in %</span></pre>
+
+  <h3>Drawdown Periods <span class="pill">drawdowns.deepest_drawdown_episodes</span></h3>
+  <div class="two">
+<pre>drawdown_episodes(levels)
+  every day at 0% Drawdown is a peak
+  under-water days belong to the peak before them
+  only the first 12 months after a peak count     <span class="c"># MAX_PERIOD</span>
+  per Episode: trough = deepest day, recovery = next peak (or None)
+
+deepest_drawdown_episodes(levels, n)
+  for candidate in Episodes, deepest first:
+    stop once n chosen
+    take it if it is ≥ 1 month clear of every     <span class="c"># MIN_GAP</span>
+      chosen Episode (recovery → next peak)
+  return chosen, sorted by date
+  <span class="c"># each one's peak → trough is a Drawdown Period</span></pre>
+    <pre class="mermaid">
+flowchart TD
+  A["Benchmark Levels in Window"] --> B["Drawdown series"]
+  B --> C["Split into Episodes<br/>at each 0% day"]
+  C --> D["Cap each at 12 months<br/>→ trough & depth"]
+  D --> E["Greedy pick, deepest first,<br/>≥1 month apart"]
+  E --> F["n Periods<br/>(peak → trough)"]
+  F --> G["/drawdown-periods<br/>dates for bands"]
+  F --> H["/drawdown-performance<br/>Level(trough)/Level(peak) − 1<br/>for every Index"]
+    </pre>
+  </div>
+
+  <h3>Performance Buckets <span class="pill">buckets.bucket_means</span></h3>
+<pre>bucket_means(window, benchmark, strategies, frequency)
+  keep the last day of each day / week / month, plus the Window's first day
+  returns = % change between kept days               <span class="c"># first & last period may be partial</span>
+  if fewer than 5 returns: return empty lists
+  rank periods by the Benchmark's return (ties → earlier date first)
+  cut ranks into 5 equal groups: Worst, 2, 3, 4, Best
+  return mean return of every Index within each group</pre>
+</section>
+
+<section id="approaches">
+  <h2><small>7</small>Approaches worth knowing</h2>
+  <div class="grid">
+    <div class="tile red"><b>Compute on request, never store</b><p>The dataset is small (6 × ~1.5k floats); slicing and recomputing per request is fast and keeps the server stateless.</p></div>
+    <div class="tile blue"><b>Dependencies as the seams</b><p><code>Dataset</code> and <code>Window</code> are <code>Annotated[…, Depends(…)]</code> aliases. Tests swap the data via <code>dependency_overrides[get_dataset]</code>.</p></div>
+    <div class="tile teal"><b>Validation at the edge</b><p>FastAPI <code>Query</code> limits (1–5 Strategies, <code>n</code> 1–10, <code>frequency</code> literal) return 422; unknown names return 404 with the names listed.</p></div>
+    <div class="tile amber"><b>Benchmark first, then Strategies</b><p>Every multi-series response orders series as Benchmark, then Strategies in request order. Positional columns let a repeated name keep its own series.</p></div>
+    <div class="tile grey"><b>Levels are not windowed</b><p><code>/api/levels</code> returns whole histories so the browser can cache each Index once and slice any Window instantly.</p></div>
+    <div class="tile grey"><b>Contract kept by hand</b><p>Pydantic models are mirrored by zod schemas in <code>frontend/src/lib/api.ts</code>; comments mark constants to keep in step (<code>Frequency</code>, <code>MAX_STRATEGIES</code>).</p></div>
+  </div>
+</section>
+
+<section id="tests">
+  <h2><small>8</small>Tests</h2>
+  <p class="lede">pytest, almost entirely through the HTTP API (<code>TestClient</code>) with small hand-built Level series injected via the dataset override, so each expected value can be worked out by hand. Test names read as the spec.</p>
+<pre>tests/
+├── conftest.py                     <span class="c"># client / client_for(levels): overrides get_dataset</span>
+├── helpers.py                      <span class="c"># build Level series from returns / shapes</span>
+├── test_api.py                     <span class="c"># routes, 404 / 422, response shapes</span>
+├── test_synthetic_data.py          <span class="c"># six Indices, start at 100, six years</span>
+├── test_drawdown_periods.py        <span class="c"># episodes, 12-month cap, 1-month gap</span>
+├── test_drawdown_performance.py    <span class="c"># peak→trough returns per Index</span>
+├── test_performance_buckets.py     <span class="c"># ranking, ties, too-few-returns</span>
+└── test_return_frequency.py        <span class="c"># weekly / monthly, partial periods</span></pre>
+<pre>uv run pytest · uv run ruff check . · uv run ty check</pre>
+</section>
+
+</main>
+<footer>Generated from the code at commit fce00ff · see also GLOSSARY.md and docs/adr/</footer>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
+  mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
+    primaryColor: '#f6f6f6', primaryBorderColor: '#8a8a8a', primaryTextColor: '#222',
+    lineColor: '#8a8a8a', fontFamily: 'system-ui, sans-serif', fontSize: '13px' } })
+</script>
+</body>
+</html>
