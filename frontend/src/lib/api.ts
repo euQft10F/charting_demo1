@@ -61,8 +61,8 @@ export const drawdownPeriodsResponseSchema = z.object({
 export type DrawdownPeriodsResponse = z.infer<typeof drawdownPeriodsResponseSchema>
 export type DrawdownPeriod = DrawdownPeriodsResponse['periods'][number]
 
-async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  const res = await fetch(path)
+async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
+  const res = await fetch(path, { signal })
   if (!res.ok) {
     const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
     throw new Error(typeof detail === 'string' ? detail : `Request failed (${res.status})`)
@@ -70,19 +70,22 @@ async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   return schema.parse(await res.json())
 }
 
-export function fetchIndices(): Promise<IndicesResponse> {
-  return getJson('/api/indices', indicesResponseSchema)
+export function fetchIndices(signal: AbortSignal): Promise<IndicesResponse> {
+  return getJson('/api/indices', indicesResponseSchema, signal)
 }
 
-export function fetchLevels(names: string[]): Promise<LevelsResponse> {
+export function fetchLevels(names: string[], signal: AbortSignal): Promise<LevelsResponse> {
   const params = new URLSearchParams(names.map((n) => ['names', n]))
-  return getJson(`/api/levels?${params}`, levelsResponseSchema)
+  return getJson(`/api/levels?${params}`, levelsResponseSchema, signal)
 }
 
-export function fetchPerformanceBuckets({ strategies, ...rest }: PerformanceBucketsRequest): Promise<BarsResponse> {
+export function fetchPerformanceBuckets(
+  { strategies, ...rest }: PerformanceBucketsRequest,
+  signal: AbortSignal,
+): Promise<BarsResponse> {
   const params = new URLSearchParams({ ...rest })
   for (const s of strategies) params.append('strategy', s)
-  return getJson(`/api/performance-buckets?${params}`, barsResponseSchema)
+  return getJson(`/api/performance-buckets?${params}`, barsResponseSchema, signal)
 }
 
 /** Drawdowns over a range; an empty `benchmark` leaves the Benchmark out. */
@@ -90,11 +93,12 @@ export function fetchDrawdowns(
   benchmark: string,
   strategies: string[],
   range: { start: string; end: string },
+  signal: AbortSignal,
 ): Promise<DrawdownsResponse> {
   const params = new URLSearchParams({ ...range })
   if (benchmark) params.set('benchmark', benchmark)
   for (const s of strategies) params.append('strategy', s)
-  return getJson(`/api/drawdowns?${params}`, drawdownsResponseSchema)
+  return getJson(`/api/drawdowns?${params}`, drawdownsResponseSchema, signal)
 }
 
 /** The Benchmark's `n` deepest Drawdown Periods over a range. */
@@ -102,9 +106,10 @@ export function fetchDrawdownPeriods(
   benchmark: string,
   range: { start: string; end: string },
   n: number,
+  signal: AbortSignal,
 ): Promise<DrawdownPeriodsResponse> {
   const params = new URLSearchParams({ benchmark, ...range, n: String(n) })
-  return getJson(`/api/drawdown-periods?${params}`, drawdownPeriodsResponseSchema)
+  return getJson(`/api/drawdown-periods?${params}`, drawdownPeriodsResponseSchema, signal)
 }
 
 /**
@@ -116,8 +121,9 @@ export function fetchDrawdownPerformance(
   strategies: string[],
   range: { start: string; end: string },
   n: number,
+  signal: AbortSignal,
 ): Promise<BarsResponse> {
   const params = new URLSearchParams({ benchmark, ...range, n: String(n) })
   for (const s of strategies) params.append('strategy', s)
-  return getJson(`/api/drawdown-performance?${params}`, barsResponseSchema)
+  return getJson(`/api/drawdown-performance?${params}`, barsResponseSchema, signal)
 }

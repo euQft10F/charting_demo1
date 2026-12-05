@@ -17,14 +17,14 @@ import { sliceLevels, type DateRange, type IndexLevels } from '@/lib/window'
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
   return useQuery({
     queryKey: ['performance-buckets', request],
-    queryFn: () => fetchPerformanceBuckets(request),
+    queryFn: ({ signal }) => fetchPerformanceBuckets(request, signal),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
 }
 
 export function useIndices() {
-  return useQuery({ queryKey: ['indices'], queryFn: fetchIndices, staleTime: Infinity })
+  return useQuery({ queryKey: ['indices'], queryFn: ({ signal }) => fetchIndices(signal), staleTime: Infinity })
 }
 
 type LevelsResult = { data?: LevelsResponse; isFetching: boolean; error: Error | null }
@@ -52,7 +52,7 @@ export function useLevels(benchmark: string, strategies: string[]) {
   return useQueries({
     queries: [benchmark, ...strategies].map((name) => ({
       queryKey: ['levels', name],
-      queryFn: () => fetchLevels([name]),
+      queryFn: ({ signal }) => fetchLevels([name], signal),
       staleTime: Infinity,
       placeholderData: keepPreviousData,
     })),
@@ -81,7 +81,7 @@ export function useWindowLevels(benchmark: string, strategies: string[], range: 
 export function useDrawdowns(benchmark: string, strategies: string[], range: DateRange) {
   return useQuery({
     queryKey: ['drawdowns', benchmark, strategies, range.start, range.end],
-    queryFn: () => fetchDrawdowns(benchmark, strategies, range),
+    queryFn: ({ signal }) => fetchDrawdowns(benchmark, strategies, range, signal),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
@@ -91,7 +91,7 @@ export function useDrawdowns(benchmark: string, strategies: string[], range: Dat
 export function useDrawdownPeriods(benchmark: string, range: DateRange, n: number) {
   return useQuery({
     queryKey: ['drawdown-periods', benchmark, range.start, range.end, n],
-    queryFn: () => fetchDrawdownPeriods(benchmark, range, n),
+    queryFn: ({ signal }) => fetchDrawdownPeriods(benchmark, range, n, signal),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
@@ -101,7 +101,7 @@ export function useDrawdownPeriods(benchmark: string, range: DateRange, n: numbe
 export function useDrawdownPerformance(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
     queryKey: ['drawdown-performance', benchmark, strategies, range.start, range.end, n],
-    queryFn: () => fetchDrawdownPerformance(benchmark, strategies, range, n),
+    queryFn: ({ signal }) => fetchDrawdownPerformance(benchmark, strategies, range, n, signal),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
