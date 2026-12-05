@@ -3,7 +3,6 @@ import {
   createChart,
   createTextWatermark,
   LineSeries,
-  PriceScaleMode,
   type IChartApi,
   type ISeriesApi,
   type ITextWatermarkPluginApi,
@@ -11,7 +10,14 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { fadingAreaOptions, lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import {
+  fadingAreaOptions,
+  lineOptions,
+  setLevelScaleMode,
+  showSingleAxis,
+  themedChartOptions,
+  toData,
+} from '@/charts/lightweight'
 import { StrategySeries } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -116,14 +122,13 @@ export function ComparisonChart({
     }
   }, [showDifference])
 
-  // Axis Side and log/linear only change options, so the zoom and Window are left alone.
+  // Axis Side and log/linear only change options, so the zoom and Window are left alone. These are also
+  // set again when the lower pane is added, which otherwise starts on the Levels' log scale.
   useEffect(() => {
     const h = handles.current!
     showSingleAxis(h.chart, axisSide, h.benchmark, LEVELS_PANE)
     if (h.difference) showSingleAxis(h.chart, axisSide, h.difference.benchmark, DIFFERENCE_PANE)
-    h.chart
-      .priceScale(axisSide, LEVELS_PANE)
-      .applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
+    setLevelScaleMode(h.chart, axisSide, logScale, LEVELS_PANE)
   }, [axisSide, logScale, showDifference])
 
   useEffect(() => {

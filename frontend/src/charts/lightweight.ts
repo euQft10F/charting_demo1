@@ -1,12 +1,13 @@
-import type {
-  BaselineSeriesPartialOptions,
-  ChartOptions,
-  DeepPartial,
-  IChartApi,
-  ISeriesApi,
-  LineSeriesPartialOptions,
-  PriceScaleOptions,
-  SeriesType,
+import {
+  PriceScaleMode,
+  type BaselineSeriesPartialOptions,
+  type ChartOptions,
+  type DeepPartial,
+  type IChartApi,
+  type ISeriesApi,
+  type LineSeriesPartialOptions,
+  type PriceScaleOptions,
+  type SeriesType,
 } from 'lightweight-charts'
 
 import { oppositeSide, type AxisSide } from '@/lib/axis-side'
@@ -76,4 +77,16 @@ export function showSingleAxis(
   benchmark.applyOptions({ priceScaleId: side })
   chart.priceScale(side, pane).applyOptions({ visible: true })
   chart.priceScale(oppositeSide(side), pane).applyOptions({ visible: false })
+}
+
+/**
+ * Makes the `side` axis of `levelsPane` log or linear, and keeps that axis of every other pane linear.
+ * Lightweight Charts also merges options applied to one pane's `left` or `right` scale into the
+ * chart-wide ones, which a new pane starts from, so call this again after adding a pane.
+ */
+export function setLevelScaleMode(chart: IChartApi, side: AxisSide, logScale: boolean, levelsPane = 0) {
+  chart.panes().forEach((_, pane) => {
+    const log = pane === levelsPane && logScale
+    chart.priceScale(side, pane).applyOptions({ mode: log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
+  })
 }
