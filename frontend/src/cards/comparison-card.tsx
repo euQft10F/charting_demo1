@@ -7,7 +7,7 @@ import { LabelledCheckbox } from '@/components/labelled-checkbox'
 import { ReferenceField } from '@/components/reference-field'
 import { WindowFields } from '@/components/window-fields'
 import type { AxisSide } from '@/lib/axis-side'
-import { cumulativeDifferences } from '@/lib/comparison'
+import { cumulativeDifferences, referenceIndex } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
 import { useWindowForm } from '@/lib/window-form'
 
@@ -17,26 +17,31 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { form, applied, strategies, strategyNames, range } = useWindowForm(history)
+  const { form, applied, strategies, range } = useWindowForm(history)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.
   const [reference, setReference] = useState<string | null>(null)
 
-  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategyNames, range, rebased)
+  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategies, range, rebased)
 
-  // A Reference Strategy that is no longer selected falls back to the Benchmark.
-  const activeReference = reference !== null && strategyNames.includes(reference) ? reference : null
-  const referenceIndex = activeReference === null ? null : strategyNames.indexOf(activeReference)
+  // A Reference Strategy that is no longer selected, or not on show yet, falls back to the Benchmark.
+  const referenceAt = sliced ? referenceIndex(sliced.strategies, reference) : null
+  const activeReference = referenceAt === null ? null : reference
   // Computed from `sliced`, not `shown`, so toggling Rebase leaves the Cumulative Differences untouched.
   const differences =
     sliced &&
-    cumulativeDifferences(sliced.benchmark.values, sliced.strategies.map((s) => s.values), referenceIndex)
+    cumulativeDifferences(sliced.benchmark.values, sliced.strategies.map((s) => s.values), referenceAt)
   const strategyComparisons =
     shown &&
     differences &&
-    strategies.map((s, i) => ({ ...s, levels: shown.strategies[i], difference: differences.strategies[i] }))
+    shown.strategies.map(({ name, slot, values }, i) => ({
+      name,
+      slot,
+      levels: values,
+      difference: differences.strategies[i],
+    }))
 
   return (
     <ChartCard
@@ -53,7 +58,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
           {sliced && (
             <ReferenceField
               benchmark={sliced.benchmark.name}
-              strategies={strategyNames}
+              strategies={sliced.strategies.map((s) => s.name)}
               value={activeReference}
               onChange={setReference}
               disabled={!showDifference}
@@ -68,7 +73,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
           />
         </div>
       }
-      legend={sliced && { benchmark: sliced.benchmark.name, strategies }}
+      legend={sliced && { benchmark: sliced.benchmark.name, strategies: sliced.strategies }}
       isFetching={levels.isFetching}
       error={levels.error}
       emptyReason={sliced && sliced.dates.length < 2 ? 'Not enough data in this Window.' : undefined}

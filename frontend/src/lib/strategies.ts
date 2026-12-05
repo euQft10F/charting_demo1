@@ -31,17 +31,18 @@ export function selectedStrategies(slots: StrategySlots): SlottedStrategy[] {
 }
 
 /**
- * Pairs each of a response's Strategy series with the slot of the selected Strategy of that name,
- * dropping any no longer selected: while a new selection loads, the previous response stays on show.
+ * Pairs the selected Strategies with the Strategy series on show by name, in slot order, each with its
+ * slot. While a new selection loads, the previous series stay on show, so the two can differ: a series
+ * no longer selected is dropped, and a selected Strategy without a series is left out.
  */
 export function withSlots<T extends { name: string }>(
   strategies: SlottedStrategy[],
   series: T[],
 ): (T & { slot: number })[] {
-  const slots = new Map(strategies.map((s) => [s.name, s.slot]))
-  return series.flatMap((item) => {
-    const slot = slots.get(item.name)
-    return slot === undefined ? [] : [{ ...item, slot }]
+  const byName = new Map(series.map((item) => [item.name, item]))
+  return strategies.flatMap(({ name, slot }) => {
+    const item = byName.get(name)
+    return item ? [{ ...item, slot }] : []
   })
 }
 

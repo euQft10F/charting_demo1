@@ -23,6 +23,18 @@ export interface IndexLevels {
   strategies: Series[]
 }
 
+/**
+ * The Levels a chart shows: the selection's own once every Index has loaded. While a newly selected
+ * Index loads, the last complete ones stay on show, though they are of the previous selection; when a
+ * request fails there are none, leaving only the error.
+ */
+export function levelsOnShow(
+  selection: { data?: IndexLevels; error: Error | null },
+  lastComplete: IndexLevels | undefined,
+): IndexLevels | undefined {
+  return selection.data ?? (selection.error ? undefined : lastComplete)
+}
+
 interface Shift {
   days?: number
   months?: number
