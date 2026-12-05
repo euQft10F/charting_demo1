@@ -2,9 +2,10 @@ import { BaselineSeries, createChart, type AutoscaleInfo, type IChartApi, type I
 import { useEffect, useRef } from 'react'
 
 import { fadingAreaOptions, shadedAreaOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
+import { StrategySeries } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME, withOpacity } from '@/lib/colors'
+import type { StrategyValues } from '@/lib/strategies'
 
 interface ChartHandles {
   chart: IChartApi
@@ -76,10 +77,9 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
 
   useEffect(() => {
     const h = handles.current!
-    showSingleAxis(h.chart, axisSide, [h.benchmark])
+    showSingleAxis(h.chart, axisSide, h.benchmark)
   }, [axisSide])
 
-  // Adding or removing a Strategy only adds or removes its own line.
   useEffect(() => {
     handles.current!.strategies.sync(dates, strategies, axisSide)
   }, [dates, strategies, axisSide])

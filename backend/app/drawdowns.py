@@ -4,8 +4,6 @@ from typing import NamedTuple
 
 import pandas as pd
 
-from app.schemas import DrawdownPeriod
-
 
 def drawdown(values: pd.Series) -> pd.Series:
     """Drawdown in %: Level over its running maximum so far, minus 1."""
@@ -65,8 +63,9 @@ def drawdown_episodes(values: pd.Series) -> list[Episode]:
     ]
 
 
-def deepest_drawdown_periods(values: pd.Series, n: int) -> list[DrawdownPeriod]:
-    """Peak-to-trough spans of the n deepest Drawdown Episodes, in chronological order.
+def deepest_drawdown_episodes(values: pd.Series, n: int) -> list[Episode]:
+    """The n deepest Drawdown Episodes, in chronological order; each one's peak to trough is a
+    Drawdown Period.
 
     Deepest first (the earlier of two equally deep), an episode is taken unless its peak comes less
     than MIN_GAP after the recovery of one already taken, or the other way round.
@@ -77,5 +76,4 @@ def deepest_drawdown_periods(values: pd.Series, n: int) -> list[DrawdownPeriod]:
             break
         if all(spaced_apart(candidate, taken) for taken in chosen):
             chosen.append(candidate)
-    chosen.sort(key=lambda ep: ep.peak)
-    return [DrawdownPeriod(start=ep.peak.date(), end=ep.trough.date()) for ep in chosen]
+    return sorted(chosen, key=lambda ep: ep.peak)

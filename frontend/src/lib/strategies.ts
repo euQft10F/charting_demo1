@@ -25,7 +25,10 @@ export interface SlottedStrategy {
   slot: number
 }
 
-/** The selected Strategies in slot order; the first is the one a single-Strategy chart plots. */
+/** A Strategy's values (Levels, Drawdown, returns, ...), drawn in its slot colour. */
+export type StrategyValues = SlottedStrategy & { values: number[] }
+
+/** The selected Strategies in slot order. */
 export function selectedStrategies(slots: StrategySlots): SlottedStrategy[] {
   return slots.flatMap((name, slot) => (name === null ? [] : [{ name, slot }]))
 }

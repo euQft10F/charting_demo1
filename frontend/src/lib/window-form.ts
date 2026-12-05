@@ -4,16 +4,16 @@ import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { addStrategy, MAX_STRATEGIES, selectedStrategies, type StrategySlots } from '@/lib/strategies'
-import { DEFAULT_PRESET, WINDOW_CHOICES, resolveWindow, type DateRange, type Window } from '@/lib/window'
+import { DEFAULT_PRESET, WINDOW_CHOICES, resolveWindow, type DateRange } from '@/lib/window'
 
-export const DEFAULT_BENCHMARK = 'Alpha Equity'
-export const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array(MAX_STRATEGIES).fill(null), 'Gamma Momentum')
+const DEFAULT_BENCHMARK = 'Alpha Equity'
+const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array(MAX_STRATEGIES).fill(null), 'Gamma Momentum')
 
 /** The Strategies by slot, which may all be free. */
 const strategySlots = z.array(z.string().nullable()).length(MAX_STRATEGIES)
 
-/** Fields every chart card has: Benchmark, Strategies and Window. Cards extend this shape. */
-export const windowShape = {
+/** The fields of every chart card's form: Benchmark, Strategies and Window. */
+const windowShape = {
   benchmark: z.string().min(1, 'Choose a Benchmark'),
   strategies: strategySlots.refine((slots) => slots.some((s) => s !== null), 'Choose a Strategy'),
   preset: z.enum(WINDOW_CHOICES),
@@ -24,7 +24,7 @@ export const windowShape = {
 export type WindowValues = z.infer<z.ZodObject<typeof windowShape>>
 
 /** Validates the Custom Window against the available history. */
-export function refineWindow(available: DateRange) {
+function refineWindow(available: DateRange) {
   return (v: WindowValues, ctx: z.RefinementCtx) => {
     if (v.preset !== 'Custom') return
     const issue = (path: 'start' | 'end', message: string) =>
@@ -38,7 +38,7 @@ export function refineWindow(available: DateRange) {
   }
 }
 
-export function defaultWindowValues(available: DateRange): WindowValues {
+function defaultWindowValues(available: DateRange): WindowValues {
   return {
     benchmark: DEFAULT_BENCHMARK,
     strategies: DEFAULT_STRATEGIES,
@@ -48,15 +48,11 @@ export function defaultWindowValues(available: DateRange): WindowValues {
   }
 }
 
-export function toWindow(v: WindowValues): Window {
-  return v.preset === 'Custom' ? { preset: 'Custom', start: v.start, end: v.end } : { preset: v.preset }
-}
-
 /**
  * The last valid form values: charts keep showing the previous valid selection while the
  * user is midway through editing (e.g. an invalid Custom Window).
  */
-export function useAppliedValues<S extends z.ZodType>(schema: S, values: unknown): z.infer<S> {
+function useAppliedValues<S extends z.ZodType>(schema: S, values: unknown): z.infer<S> {
   const parsed = schema.safeParse(values)
   const [applied, setApplied] = useState<z.infer<S>>(() => schema.parse(values))
   if (parsed.success && JSON.stringify(parsed.data) !== JSON.stringify(applied)) {
@@ -66,9 +62,9 @@ export function useAppliedValues<S extends z.ZodType>(schema: S, values: unknown
 }
 
 /**
- * The Benchmark, Strategies and Window form every chart card starts from: the form itself, the last
- * valid selection, that selection's Strategies (and their names) in slot order, and its Window resolved
- * to concrete dates.
+ * The Benchmark, Strategies and Window form every chart card starts from: its `control`, and from the
+ * last valid selection the Benchmark, the Strategies (and their names) in slot order, and the Window
+ * resolved to concrete dates.
  *
  * With `optionalBenchmark`, the Benchmark may be None, stored as an empty string.
  */
@@ -84,6 +80,6 @@ export function useWindowForm(available: DateRange, { optionalBenchmark = false 
   const applied = useAppliedValues(schema, values)
   const strategies = selectedStrategies(applied.strategies)
   const strategyNames = strategies.map((s) => s.name)
-  const range = resolveWindow(toWindow(applied), available)
-  return { form, applied, strategies, strategyNames, range }
+  const range = resolveWindow(applied, available)
+  return { control: form.control, benchmark: applied.benchmark, strategies, strategyNames, range }
 }

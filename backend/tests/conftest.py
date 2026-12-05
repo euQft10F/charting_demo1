@@ -1,4 +1,4 @@
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import ExitStack
 
 import pandas as pd
@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.data import get_dataset
 from app.main import app
+from tests.helpers import ClientFor
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def dataset() -> pd.DataFrame:
 
 
 @pytest.fixture
-def client_for() -> Generator[Callable[[pd.DataFrame], TestClient]]:
+def client_for() -> Generator[ClientFor]:
     """Makes a client whose Indices are the given Levels; the override is undone afterwards."""
     with ExitStack() as stack:
 
@@ -36,5 +37,5 @@ def client_for() -> Generator[Callable[[pd.DataFrame], TestClient]]:
 
 
 @pytest.fixture
-def client(dataset: pd.DataFrame, client_for: Callable[[pd.DataFrame], TestClient]) -> TestClient:
+def client(dataset: pd.DataFrame, client_for: ClientFor) -> TestClient:
     return client_for(dataset)

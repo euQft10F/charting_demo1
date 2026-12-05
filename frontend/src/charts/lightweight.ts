@@ -63,14 +63,17 @@ export function shadedAreaOptions(line: string, fill: string, zeroFill = fill): 
 export const fadingAreaOptions = (color: string, line = color) =>
   shadedAreaOptions(line, withOpacity(color, 0.3), withOpacity(color, 0.02))
 
-/** Puts every series on the `side` axis of `pane` and shows only that axis; the other edge stays empty. */
+/**
+ * Puts the Benchmark's series on the `side` axis of `pane` and shows only that axis; the other edge
+ * stays empty. The Strategies' series are put on it by `StrategySeries.sync`.
+ */
 export function showSingleAxis(
   chart: IChartApi,
   side: AxisSide,
-  series: ISeriesApi<SeriesType>[],
+  benchmark: ISeriesApi<SeriesType>,
   pane = 0,
 ) {
-  for (const s of series) s.applyOptions({ priceScaleId: side })
+  benchmark.applyOptions({ priceScaleId: side })
   chart.priceScale(side, pane).applyOptions({ visible: true })
   chart.priceScale(oppositeSide(side), pane).applyOptions({ visible: false })
 }

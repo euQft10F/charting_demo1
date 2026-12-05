@@ -1,15 +1,20 @@
 import type { Series } from '@/lib/api'
 
-export const WINDOW_PRESETS = ['1W', '1M', '3M', '1Y', '5Y', 'Max'] as const
-export type WindowPreset = (typeof WINDOW_PRESETS)[number]
+const WINDOW_PRESETS = ['1W', '1M', '3M', '1Y', '5Y', 'Max'] as const
+type WindowPreset = (typeof WINDOW_PRESETS)[number]
 /** Every choice offered by the Window selector. */
 export const WINDOW_CHOICES = [...WINDOW_PRESETS, 'Custom'] as const
 export const DEFAULT_PRESET: WindowPreset = '1Y'
 
-/** A Window: a preset ending at the latest date, or a Custom Window. Dates are ISO `YYYY-MM-DD`. */
-export type Window =
-  | { preset: WindowPreset }
-  | { preset: 'Custom'; start: string; end: string }
+/**
+ * A Window as chosen: a preset ending at the latest date, or Custom, which runs from `start` to `end`
+ * (presets ignore both). Dates are ISO `YYYY-MM-DD`.
+ */
+export interface WindowChoice {
+  preset: (typeof WINDOW_CHOICES)[number]
+  start: string
+  end: string
+}
 
 export interface DateRange {
   start: string
@@ -61,19 +66,17 @@ function shift(iso: string, { days = 0, months = 0 }: Shift): string {
 }
 
 /** Resolve a Window to concrete start/end dates within the available history. */
-export function resolveWindow(window: Window, available: DateRange): DateRange {
-  if (window.preset === 'Custom') return { start: window.start, end: window.end }
-  if (window.preset === 'Max') return available
-  const start = shift(available.end, LOOKBACK[window.preset])
-  return { start: start < available.start ? available.start : start, end: available.end }
+export function resolveWindow({ preset, start, end }: WindowChoice, available: DateRange): DateRange {
+  if (preset === 'Custom') return { start, end }
+  if (preset === 'Max') return { start: available.start, end: available.end }
+  const from = shift(available.end, LOOKBACK[preset])
+  return { start: from < available.start ? available.start : from, end: available.end }
 }
 
-/** Keep only the days of the Levels that fall inside the date range. */
+/** Keep only the days of the Levels, which are in date order, that fall inside the date range. */
 export function sliceLevels(levels: IndexLevels, range: DateRange): IndexLevels {
-  let from = levels.dates.findIndex((d) => d >= range.start)
-  if (from === -1) from = levels.dates.length
-  let to = levels.dates.length
-  while (to > from && levels.dates[to - 1] > range.end) to--
+  const from = levels.dates.filter((d) => d < range.start).length
+  const to = levels.dates.filter((d) => d <= range.end).length
   const slice = (s: Series) => ({ ...s, values: s.values.slice(from, to) })
   return {
     dates: levels.dates.slice(from, to),

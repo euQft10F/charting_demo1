@@ -1,12 +1,16 @@
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.data import get_dataset
-from app.main import app
-from tests.helpers import CROWDED_DATES, CROWDED_LEVELS, EPISODE_DATES, EPISODE_LEVELS
+from tests.helpers import (
+    CROWDED_DATES,
+    CROWDED_LEVELS,
+    EPISODE_DATES,
+    EPISODE_LEVELS,
+    ClientFor,
+)
 
 EPISODE_1 = {"start": "2024-01-01", "end": "2024-01-02"}
 EPISODE_2 = {"start": "2024-03-01", "end": "2024-03-05"}
@@ -16,7 +20,7 @@ Fetch = Callable[..., list[dict[str, str]]]
 
 
 @pytest.fixture
-def periods() -> Iterator[Fetch]:
+def periods(client_for: ClientFor) -> Fetch:
     """Fetch the Drawdown Periods of a Benchmark with the given Levels on the given days."""
 
     def fetch(
@@ -26,22 +30,19 @@ def periods() -> Iterator[Fetch]:
         **window: str,
     ) -> list[dict[str, str]]:
         days = pd.DatetimeIndex(dates)
-        app.dependency_overrides[get_dataset] = lambda: pd.DataFrame({"Bench": levels}, index=days)
-        with TestClient(app) as client:
-            res = client.get(
-                "/api/drawdown-periods",
-                params={
-                    "benchmark": "Bench",
-                    "start": window.get("start", str(days[0].date())),
-                    "end": window.get("end", str(days[-1].date())),
-                    "n": n,
-                },
-            )
+        res = client_for(pd.DataFrame({"Bench": levels}, index=days)).get(
+            "/api/drawdown-periods",
+            params={
+                "benchmark": "Bench",
+                "start": window.get("start", str(days[0].date())),
+                "end": window.get("end", str(days[-1].date())),
+                "n": n,
+            },
+        )
         assert res.status_code == 200
         return res.json()["periods"]
 
-    yield fetch
-    app.dependency_overrides.clear()
+    return fetch
 
 
 def test_selects_the_n_deepest_episodes(periods: Fetch) -> None:

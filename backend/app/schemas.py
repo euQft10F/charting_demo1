@@ -44,7 +44,7 @@ class DrawdownPeriodsResponse(BaseModel):
 
 
 class BarsResponse(BaseModel):
-    """Bar-chart data, independent of any Charting Library."""
+    """Bar-chart data: one series for the Benchmark, then one per Strategy."""
 
     categories: list[str]
     series: list[Series]
