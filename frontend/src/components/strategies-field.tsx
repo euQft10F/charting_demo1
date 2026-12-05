@@ -29,7 +29,6 @@ interface StrategiesFieldProps {
 export function StrategiesField({ id, indices, slots, onChange, invalid }: StrategiesFieldProps) {
   const selected = selectedStrategies(slots)
   const full = selected.length >= MAX_STRATEGIES
-  const slotOf = (name: string) => selected.find((s) => s.name === name)?.slot
 
   return (
     <DropdownMenu modal={false}>
@@ -56,8 +55,8 @@ export function StrategiesField({ id, indices, slots, onChange, invalid }: Strat
             : `Up to ${MAX_STRATEGIES} Strategies`}
         </DropdownMenuLabel>
         {indices.map((name) => {
-          const slot = slotOf(name)
-          const checked = slot !== undefined
+          const slot = slots.indexOf(name)
+          const checked = slot !== -1
           const isLast = checked && selected.length === 1
           return (
             <DropdownMenuCheckboxItem

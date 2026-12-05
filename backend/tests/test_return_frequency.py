@@ -1,12 +1,8 @@
-from collections.abc import Callable
-
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.helpers import get_buckets, levels_from, request_buckets
-
-ClientFor = Callable[[pd.DataFrame], TestClient]
+from tests.helpers import ClientFor, get_buckets, levels_from, request_buckets
 
 
 def period_levels(

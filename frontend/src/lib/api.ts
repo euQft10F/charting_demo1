@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { DateRange } from '@/lib/window'
+
 // Mirrors the backend Pydantic models.
 
 export const indicesResponseSchema = z.object({
@@ -34,13 +36,10 @@ export type BarsResponse = z.infer<typeof barsResponseSchema>
 export const RETURN_FREQUENCIES = ['daily', 'weekly', 'monthly'] as const
 export type ReturnFrequency = (typeof RETURN_FREQUENCIES)[number]
 
-export interface PerformanceBucketsRequest {
+export interface PerformanceBucketsRequest extends DateRange {
   benchmark: string
   /** 1 to 5; the response has one series per Strategy, after the Benchmark's, in this order. */
   strategies: string[]
-  /** ISO dates, inclusive. */
-  start: string
-  end: string
   /** Whether the ranked and averaged returns are Daily, Weekly or Monthly Returns. */
   frequency: ReturnFrequency
 }
@@ -70,6 +69,13 @@ async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSigna
   return schema.parse(await res.json())
 }
 
+/** Query parameters: `query`'s, and a repeated `strategy` for each of the `strategies`. */
+function paramsWithStrategies(query: Record<string, string>, strategies: string[]) {
+  const params = new URLSearchParams(query)
+  for (const s of strategies) params.append('strategy', s)
+  return params
+}
+
 export function fetchIndices(signal: AbortSignal): Promise<IndicesResponse> {
   return getJson('/api/indices', indicesResponseSchema, signal)
 }
@@ -83,8 +89,7 @@ export function fetchPerformanceBuckets(
   { strategies, ...rest }: PerformanceBucketsRequest,
   signal: AbortSignal,
 ): Promise<BarsResponse> {
-  const params = new URLSearchParams({ ...rest })
-  for (const s of strategies) params.append('strategy', s)
+  const params = paramsWithStrategies(rest, strategies)
   return getJson(`/api/performance-buckets?${params}`, barsResponseSchema, signal)
 }
 
@@ -92,19 +97,18 @@ export function fetchPerformanceBuckets(
 export function fetchDrawdowns(
   benchmark: string,
   strategies: string[],
-  range: { start: string; end: string },
+  range: DateRange,
   signal: AbortSignal,
 ): Promise<DrawdownsResponse> {
-  const params = new URLSearchParams({ ...range })
+  const params = paramsWithStrategies({ ...range }, strategies)
   if (benchmark) params.set('benchmark', benchmark)
-  for (const s of strategies) params.append('strategy', s)
   return getJson(`/api/drawdowns?${params}`, drawdownsResponseSchema, signal)
 }
 
 /** The Benchmark's `n` deepest Drawdown Periods over a range. */
 export function fetchDrawdownPeriods(
   benchmark: string,
-  range: { start: string; end: string },
+  range: DateRange,
   n: number,
   signal: AbortSignal,
 ): Promise<DrawdownPeriodsResponse> {
@@ -119,11 +123,10 @@ export function fetchDrawdownPeriods(
 export function fetchDrawdownPerformance(
   benchmark: string,
   strategies: string[],
-  range: { start: string; end: string },
+  range: DateRange,
   n: number,
   signal: AbortSignal,
 ): Promise<BarsResponse> {
-  const params = new URLSearchParams({ benchmark, ...range, n: String(n) })
-  for (const s of strategies) params.append('strategy', s)
+  const params = paramsWithStrategies({ benchmark, ...range, n: String(n) }, strategies)
   return getJson(`/api/drawdown-performance?${params}`, barsResponseSchema, signal)
 }

@@ -11,10 +11,11 @@ import {
 import { useEffect, useRef } from 'react'
 
 import { lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategySeries, type StrategyValues } from '@/charts/strategy-series'
+import { StrategySeries } from '@/charts/strategy-series'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
+import type { StrategyValues } from '@/lib/strategies'
 
 interface ChartHandles {
   chart: IChartApi
@@ -110,13 +111,12 @@ export function DrawdownPeriodsChart({
   // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
     const h = handles.current!
-    showSingleAxis(h.chart, axisSide, [h.benchmark])
+    showSingleAxis(h.chart, axisSide, h.benchmark)
   }, [axisSide])
 
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
-  // Adding or removing a Strategy only adds or removes its own line.
   useEffect(() => {
     handles.current!.strategies.sync(dates, strategies, axisSide)
   }, [dates, strategies, axisSide])

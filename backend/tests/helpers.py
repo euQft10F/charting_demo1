@@ -1,5 +1,11 @@
+from collections.abc import Callable
+
+import pandas as pd
 from fastapi.testclient import TestClient
 from httpx2 import Response
+
+# What the `client_for` fixture gives.
+ClientFor = Callable[[pd.DataFrame], TestClient]
 
 # Three Drawdown Episodes, listed with their peak, trough and depth:
 #   Jan 1 (100) -> Jan 2 (90), regained Jan 4:     -10%

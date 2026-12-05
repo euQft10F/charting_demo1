@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 
 from app.buckets import BUCKET_LABELS, Frequency, bucket_means
 from app.data import get_dataset
-from app.drawdowns import deepest_drawdown_periods, drawdown
+from app.drawdowns import Episode, deepest_drawdown_episodes, drawdown
 from app.schemas import (
     BarsResponse,
     DrawdownPeriod,
@@ -35,6 +35,27 @@ Dataset = Annotated[pd.DataFrame, Depends(get_dataset)]
 MAX_STRATEGIES = 5
 # The Strategies a chart compares, as a repeated `strategy` query parameter.
 Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)]
+# How many of the Benchmark's deepest Drawdown Periods a chart shows, as the `n` query parameter.
+PeriodCount = Annotated[int, Query(ge=1, le=10)]
+
+
+def window_of(data: Dataset, start: dt.date, end: dt.date) -> pd.DataFrame:
+    """The days of the Window; a running maximum over them starts afresh on the first day."""
+    return data.loc[pd.Timestamp(start) : pd.Timestamp(end)]
+
+
+# The Levels of the days from the `start` to the `end` query parameter.
+Window = Annotated[pd.DataFrame, Depends(window_of)]
+
+
+def require_known(levels: pd.DataFrame, names: list[str]) -> None:
+    unknown = [n for n in names if n not in levels.columns]
+    if unknown:
+        raise HTTPException(404, f"Unknown Index: {', '.join(unknown)}")
+
+
+def rounded_series(name: str, values: pd.Series) -> Series:
+    return Series(name=name, values=values.round(4).tolist())
 
 
 @app.get("/api/indices")
@@ -46,77 +67,52 @@ def list_indices(data: Dataset) -> IndicesResponse:
     )
 
 
-def require_known(data: pd.DataFrame, names: list[str]) -> None:
-    unknown = [n for n in names if n not in data.columns]
-    if unknown:
-        raise HTTPException(404, f"Unknown Index: {', '.join(unknown)}")
-
-
-def window_of(data: pd.DataFrame, start: dt.date, end: dt.date) -> pd.DataFrame:
-    """The days of the Window; a running maximum over them starts afresh on the first day."""
-    return data.loc[pd.Timestamp(start) : pd.Timestamp(end)]
-
-
 @app.get("/api/drawdown-periods")
-def drawdown_periods(
-    data: Dataset,
-    benchmark: str,
-    start: dt.date,
-    end: dt.date,
-    n: Annotated[int, Query(ge=1, le=10)] = 2,
-) -> DrawdownPeriodsResponse:
-    require_known(data, [benchmark])
+def drawdown_periods(window: Window, benchmark: str, n: PeriodCount = 2) -> DrawdownPeriodsResponse:
+    require_known(window, [benchmark])
     return DrawdownPeriodsResponse(
-        periods=deepest_drawdown_periods(window_of(data, start, end)[benchmark], n)
+        periods=[
+            DrawdownPeriod(start=e.peak.date(), end=e.trough.date())
+            for e in deepest_drawdown_episodes(window[benchmark], n)
+        ]
     )
 
 
-def period_label(period: DrawdownPeriod) -> str:
+def period_label(episode: Episode) -> str:
     """E.g. "Jan 2022 – Sep 2022"."""
-    return f"{period.start:%b %Y} – {period.end:%b %Y}"
+    return f"{episode.peak:%b %Y} – {episode.trough:%b %Y}"
 
 
 @app.get("/api/drawdown-performance")
 def drawdown_performance(
-    data: Dataset,
-    benchmark: str,
-    strategy: Strategies,
-    start: dt.date,
-    end: dt.date,
-    n: Annotated[int, Query(ge=1, le=10)] = 2,
+    window: Window, benchmark: str, strategy: Strategies, n: PeriodCount = 2
 ) -> BarsResponse:
     names = [benchmark, *strategy]
-    require_known(data, names)
-    window = window_of(data, start, end)
-    periods = deepest_drawdown_periods(window[benchmark], n)
-
-    starts = pd.DatetimeIndex([p.start for p in periods])
-    ends = pd.DatetimeIndex([p.end for p in periods])
-
-    def period_returns(name: str) -> list[float]:
-        levels = window[name]
-        return (levels.loc[ends].to_numpy() / levels.loc[starts].to_numpy() - 1).tolist()
+    require_known(window, names)
+    episodes = deepest_drawdown_episodes(window[benchmark], n)
+    peaks = [e.peak for e in episodes]
+    troughs = [e.trough for e in episodes]
+    # One row per Drawdown Period, one column per Index.
+    returns = window.loc[troughs, names].to_numpy() / window.loc[peaks, names].to_numpy() - 1
 
     return BarsResponse(
-        categories=[period_label(p) for p in periods],
-        tooltip_titles=[f"{p.start} – {p.end}" for p in periods],
-        series=[Series(name=name, values=period_returns(name)) for name in names],
+        categories=[period_label(e) for e in episodes],
+        tooltip_titles=[f"{e.peak.date()} – {e.trough.date()}" for e in episodes],
+        series=[
+            Series(name=name, values=values)
+            for name, values in zip(names, returns.T.tolist(), strict=True)
+        ],
     )
 
 
 @app.get("/api/drawdowns")
 def drawdowns(
-    data: Dataset,
-    start: dt.date,
-    end: dt.date,
-    strategy: Strategies,
-    benchmark: str | None = None,
+    window: Window, strategy: Strategies, benchmark: str | None = None
 ) -> DrawdownsResponse:
-    require_known(data, [benchmark, *strategy] if benchmark else strategy)
-    window = window_of(data, start, end)
+    require_known(window, [benchmark, *strategy] if benchmark else strategy)
 
     def drawdown_series(name: str) -> Series:
-        return Series(name=name, values=drawdown(window[name]).round(4).tolist())
+        return rounded_series(name, drawdown(window[name]))
 
     return DrawdownsResponse(
         dates=[d.date() for d in window.index],
@@ -130,22 +126,19 @@ def levels(data: Dataset, names: Annotated[list[str], Query()]) -> LevelsRespons
     require_known(data, names)
     return LevelsResponse(
         dates=[d.date() for d in data.index],
-        series=[Series(name=n, values=data[n].round(4).tolist()) for n in names],
+        series=[rounded_series(name, data[name]) for name in names],
     )
 
 
 @app.get("/api/performance-buckets")
 def performance_buckets(
-    data: Dataset,
+    window: Window,
     benchmark: str,
     strategy: Strategies,
-    start: dt.date,
-    end: dt.date,
     frequency: Frequency = "daily",
 ) -> BarsResponse:
     names = [benchmark, *strategy]
-    require_known(data, names)
-    window = window_of(data, start, end)
+    require_known(window, names)
     means = bucket_means(window, benchmark, strategy, frequency)
     return BarsResponse(
         categories=BUCKET_LABELS if means[0] else [],

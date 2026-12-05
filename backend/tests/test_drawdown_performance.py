@@ -1,11 +1,9 @@
-from collections.abc import Callable
-
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from tests.helpers import CROWDED_DATES, CROWDED_LEVELS, EPISODE_DATES, EPISODE_LEVELS
+from tests.helpers import CROWDED_DATES, CROWDED_LEVELS, EPISODE_DATES, EPISODE_LEVELS, ClientFor
 
 # The Benchmark has three Drawdown Episodes (see test_drawdown_periods.py), one Level per day of
 # EPISODE_DATES:
@@ -77,7 +75,7 @@ def test_each_strategy_returns_what_it_returns_alone(client: TestClient) -> None
 
 
 def test_labels_name_the_month_and_year_of_the_peak_and_the_trough(
-    client_for: Callable[[pd.DataFrame], TestClient],
+    client_for: ClientFor,
 ) -> None:
     # Peak 2021-12-30 (100), trough 2022-03-01 (80);
     # then peak 2022-06-01 (110), trough 2022-09-01 (55).
@@ -134,7 +132,7 @@ def test_unknown_index_is_rejected(client: TestClient) -> None:
         assert request_performance(client, **overrides).status_code == 404
 
 
-def test_needs_one_to_five_strategies(client_for: Callable[[pd.DataFrame], TestClient]) -> None:
+def test_needs_one_to_five_strategies(client_for: ClientFor) -> None:
     six = [f"Strategy {i}" for i in range(1, 7)]
     dates = pd.bdate_range("2024-01-01", periods=len(BENCHMARK))
     client = client_for(pd.DataFrame({"Index A": BENCHMARK} | dict.fromkeys(six, STRATEGY), dates))
@@ -150,7 +148,7 @@ def test_n_must_be_between_1_and_10(client: TestClient) -> None:
 
 
 def test_uses_only_periods_spaced_a_month_from_the_recovery_of_a_deeper_one(
-    client_for: Callable[[pd.DataFrame], TestClient],
+    client_for: ClientFor,
 ) -> None:
     # The -20% episode (peak Jan 3) comes the day the -30% one is recovered, so the -10% one of June
     # takes its place.

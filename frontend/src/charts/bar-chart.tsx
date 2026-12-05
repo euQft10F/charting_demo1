@@ -4,9 +4,10 @@ import { format, init, use as registerParts, type ECharts } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { useEffect, useRef } from 'react'
 
-import type { BarsResponse } from '@/lib/api'
+import type { Series } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
-import { CHART_THEME } from '@/lib/colors'
+import { CHART_THEME, strategyColor } from '@/lib/colors'
+import type { StrategyValues } from '@/lib/strategies'
 
 // Only the pieces this chart uses are bundled (ECharts' tree-shakable entry points).
 registerParts([BarSeries, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer])
@@ -29,6 +30,28 @@ function categoryLabel(label: string) {
   }
   return split === -1 ? label : `${label.slice(0, split)}\n${label.slice(split + 1)}`
 }
+
+/**
+ * A solid line along 0, so bars above and below read against it. (`axisLine.onZero` would move the
+ * category labels up to 0 too.)
+ */
+const ZERO_LINE = {
+  silent: true,
+  symbol: 'none',
+  label: { show: false },
+  lineStyle: { color: CHART_THEME.zeroLine, type: 'solid', width: 1 },
+  data: [{ yAxis: 0 }],
+}
+
+/** One bar per category, in %, from values as fractions. */
+const barSeries = ({ name, values }: Series, color: string) => ({
+  type: 'bar',
+  name,
+  color,
+  data: values.map((v) => v * 100),
+  barCategoryGap: '30%',
+  barGap: '0%',
+})
 
 interface TooltipItem {
   seriesName?: string
@@ -68,16 +91,16 @@ interface BarChartProps {
   categories: string[]
   /** What the tooltip calls each group instead of its label; absent to use the label. */
   tooltipTitles?: string[] | null
-  /** As the backend returns them: Benchmark first, then each Strategy, values as fractions. */
-  series: BarsResponse['series']
-  /** Each Strategy's colour, in the order of `series` after the Benchmark. */
-  strategyColors: string[]
+  /** The Benchmark's value for each category, as a fraction. */
+  benchmark: Series
+  /** The Strategies in slot order, each with a value for each category, as fractions. */
+  strategies: StrategyValues[]
   /** The side the value axis sits on. */
   axisSide: AxisSide
 }
 
 /** Grouped bars in %, the Benchmark grey and each Strategy in its colour, with the categories as axis labels. */
-export function BarChart({ categories, tooltipTitles, series, strategyColors, axisSide }: BarChartProps) {
+export function BarChart({ categories, tooltipTitles, benchmark, strategies, axisSide }: BarChartProps) {
   const container = useRef<HTMLDivElement>(null)
   const chart = useRef<ECharts>(null)
 
@@ -129,30 +152,14 @@ export function BarChart({ categories, tooltipTitles, series, strategyColors, ax
           axisLabel: { ...AXIS_LABEL, formatter: (v: number) => `${upToTwoDecimals.format(v)}%` },
           splitLine: { lineStyle: { color: CHART_THEME.grid } },
         },
-        series: series.map((s, i) => ({
-          type: 'bar',
-          name: s.name,
-          color: i === 0 ? CHART_THEME.benchmark : strategyColors[i - 1],
-          data: s.values.map((v) => v * 100),
-          barCategoryGap: '30%',
-          barGap: '0%',
-          // A solid line along 0, so bars above and below read against it. (`axisLine.onZero` would
-          // move the category labels up to 0 too.)
-          markLine:
-            i === 0
-              ? {
-                  silent: true,
-                  symbol: 'none',
-                  label: { show: false },
-                  lineStyle: { color: CHART_THEME.zeroLine, type: 'solid', width: 1 },
-                  data: [{ yAxis: 0 }],
-                }
-              : undefined,
-        })),
+        series: [
+          { ...barSeries(benchmark, CHART_THEME.benchmark), markLine: ZERO_LINE },
+          ...strategies.map((s) => barSeries(s, strategyColor(s.slot))),
+        ],
       },
       { notMerge: true },
     )
-  }, [categories, tooltipTitles, series, strategyColors, axisSide])
+  }, [categories, tooltipTitles, benchmark, strategies, axisSide])
 
   return <div ref={container} className="h-full w-full" />
 }

@@ -1,7 +1,7 @@
-from collections.abc import Callable
-
 import pandas as pd
 from fastapi.testclient import TestClient
+
+from tests.helpers import ClientFor
 
 
 def test_lists_indices_with_available_date_range(client: TestClient) -> None:
@@ -79,7 +79,7 @@ def test_drawdowns_measure_each_index_against_its_own_peak_so_far(client: TestCl
 
 
 def test_drawdowns_give_one_series_per_strategy_in_request_order(
-    dataset: pd.DataFrame, client_for: Callable[[pd.DataFrame], TestClient]
+    dataset: pd.DataFrame, client_for: ClientFor
 ) -> None:
     client = client_for(dataset.assign(**{"Index C": [100.0, 80.0, 90.0, 100.0, 70.0]}))
     res = client.get(
@@ -125,7 +125,7 @@ def test_drawdowns_reject_an_unknown_index(client: TestClient) -> None:
 
 
 def test_drawdowns_need_one_to_five_strategies(
-    dataset: pd.DataFrame, client_for: Callable[[pd.DataFrame], TestClient]
+    dataset: pd.DataFrame, client_for: ClientFor
 ) -> None:
     six = [f"Index {c}" for c in "ABCDEF"]
     client = client_for(pd.DataFrame({n: dataset["Index A"] for n in six}))

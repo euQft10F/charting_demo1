@@ -2,7 +2,6 @@
 
 from typing import Literal
 
-import numpy as np
 import pandas as pd
 
 BUCKET_LABELS = ["Worst", "2", "3", "4", "Best"]
@@ -30,17 +29,14 @@ def bucket_means(
     every list is empty when the Window holds fewer returns than buckets.
     """
     names = [benchmark, *strategies]
-    empty: list[list[float]] = [[] for _ in names]
-    if window.empty:
-        return empty
     # Positional columns, so a Strategy that is also the Benchmark (or repeated) keeps its own.
     levels = window[names].set_axis(range(len(names)), axis=1)
     periods = pd.DatetimeIndex(window.index).to_period(PERIOD_CODE[frequency])
-    last_of_period = np.append(periods[1:] != periods[:-1], True)
-    first_day = np.arange(len(window)) == 0
-    returns = levels[last_of_period | first_day].pct_change().dropna()
+    keep = ~periods.duplicated(keep="last")  # the last day of each period
+    keep[:1] = True  # and the Window's first day
+    returns = levels[keep].pct_change().dropna()
     if len(returns) < len(BUCKET_LABELS):
-        return empty
+        return [[] for _ in names]
     ranks = returns[0].rank(method="first")
     bucket = ((ranks - 1) * len(BUCKET_LABELS) // len(returns)).astype(int)
     means = returns.groupby(bucket).mean()

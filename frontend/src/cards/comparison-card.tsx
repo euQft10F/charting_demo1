@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
+import { tooFewDays } from '@/cards/empty-reason'
 import { ComparisonChart } from '@/charts/comparison-chart'
 import { ChartCard } from '@/components/chart-card'
 import { LabelledCheckbox } from '@/components/labelled-checkbox'
@@ -17,31 +18,24 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { form, applied, strategies, range } = useWindowForm(history)
+  const { control, benchmark, strategies, range } = useWindowForm(history)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.
   const [reference, setReference] = useState<string | null>(null)
 
-  const { levels, sliced, shown } = useWindowLevels(applied.benchmark, strategies, range, rebased)
+  const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, range, rebased)
 
   // A Reference Strategy that is no longer selected, or not on show yet, falls back to the Benchmark.
   const position = sliced ? referencePosition(sliced.strategies, reference) : null
   const activeReference = position === null ? null : reference
-  // Computed from `sliced`, not `shown`, so toggling Rebase leaves the Cumulative Differences untouched.
+  // Computed from `sliced`, not `shown`: Rebase makes no difference to Daily Returns.
   const differences =
     sliced &&
     cumulativeDifferences(sliced.benchmark.values, sliced.strategies.map((s) => s.values), position)
   const strategyComparisons =
-    shown &&
-    differences &&
-    shown.strategies.map(({ name, slot, values }, i) => ({
-      name,
-      slot,
-      levels: values,
-      difference: differences.strategies[i],
-    }))
+    shown && differences && shown.strategies.map((s, i) => ({ ...s, difference: differences.strategies[i] }))
 
   return (
     <ChartCard
@@ -49,7 +43,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       description="Levels of the Benchmark and Strategies over the Window, optionally with each one's Cumulative Difference against the chosen Reference below."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields control={form.control} indices={history.indices} />
+          <WindowFields control={control} indices={history.indices} />
           <LabelledCheckbox
             label="Cumulative Difference"
             checked={showDifference}
@@ -76,7 +70,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       legend={sliced && { benchmark: sliced.benchmark.name, strategies: sliced.strategies }}
       isFetching={levels.isFetching}
       error={levels.error}
-      emptyReason={sliced && sliced.dates.length < 2 ? 'Not enough data in this Window.' : undefined}
+      emptyReason={tooFewDays(sliced?.dates)}
     >
       {sliced && shown && differences && strategyComparisons && (
         <ComparisonChart

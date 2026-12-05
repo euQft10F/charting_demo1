@@ -15,7 +15,7 @@ import { fadingAreaOptions, lineOptions, showSingleAxis, themedChartOptions, toD
 import { StrategySeries } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
-import type { SlottedStrategy } from '@/lib/strategies'
+import type { StrategyValues } from '@/lib/strategies'
 
 /** The upper pane holds the Levels, the lower one the Cumulative Differences against the Reference. */
 const LEVELS_PANE = 0
@@ -36,10 +36,10 @@ interface ChartHandles {
 }
 
 /**
- * A Strategy's Levels (rebased or raw) and its Cumulative Difference in % against the Reference (null
- * when it is the Reference), drawn in its slot colour.
+ * A Strategy's Levels (`values`, rebased or raw) and its Cumulative Difference in % against the
+ * Reference (null when it is the Reference), drawn in its slot colour.
  */
-type StrategyComparison = SlottedStrategy & { levels: number[]; difference: number[] | null }
+type StrategyComparison = StrategyValues & { difference: number[] | null }
 
 interface ComparisonChartProps {
   dates: string[]
@@ -119,8 +119,8 @@ export function ComparisonChart({
   // Axis Side and log/linear only change options, so the zoom and Window are left alone.
   useEffect(() => {
     const h = handles.current!
-    showSingleAxis(h.chart, axisSide, [h.benchmark], LEVELS_PANE)
-    if (h.difference) showSingleAxis(h.chart, axisSide, [h.difference.benchmark], DIFFERENCE_PANE)
+    showSingleAxis(h.chart, axisSide, h.benchmark, LEVELS_PANE)
+    if (h.difference) showSingleAxis(h.chart, axisSide, h.difference.benchmark, DIFFERENCE_PANE)
     h.chart
       .priceScale(axisSide, LEVELS_PANE)
       .applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
@@ -129,9 +129,8 @@ export function ComparisonChart({
   useEffect(() => {
     handles.current!.benchmark.setData(toData(dates, benchmark))
   }, [dates, benchmark])
-  // Adding or removing a Strategy only adds or removes its own line.
   useEffect(() => {
-    handles.current!.levels.sync(dates, strategies.map((s) => ({ ...s, values: s.levels })), axisSide)
+    handles.current!.levels.sync(dates, strategies, axisSide)
   }, [dates, strategies, axisSide])
 
   useEffect(() => {
@@ -142,8 +141,6 @@ export function ComparisonChart({
   useEffect(() => {
     handles.current!.difference?.benchmark.setData(benchmarkDifference ? toData(dates, benchmarkDifference) : [])
   }, [dates, benchmarkDifference, showDifference])
-  // A series' data is only replaced when it changes, so toggling Rebase leaves the Cumulative
-  // Differences untouched.
   useEffect(() => {
     handles.current!.difference?.strategies.sync(
       dates,

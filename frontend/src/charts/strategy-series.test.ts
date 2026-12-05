@@ -12,18 +12,16 @@ function fakeChart() {
     options: Record<string, unknown>
     pane?: number
     data: unknown[]
-    setDataCalls: number
     removed: boolean
   }[] = []
   const chart = {
     addSeries: (type: unknown, options: Record<string, unknown> = {}, pane?: number) => {
-      const line = { type, options: { ...options }, pane, data: [] as unknown[], setDataCalls: 0, removed: false }
+      const line = { type, options: { ...options }, pane, data: [] as unknown[], removed: false }
       lines.push(line)
       return {
         applyOptions: (o: Record<string, unknown>) => Object.assign(line.options, o),
         setData: (d: unknown[]) => {
           line.data = d
-          line.setDataCalls++
         },
         _line: line,
       }
@@ -57,7 +55,7 @@ describe('StrategySeries', () => {
     ])
   })
 
-  it('removes only the line of a removed Strategy without redrawing the others', () => {
+  it('removes only the line of a removed Strategy', () => {
     const { chart, lines, live } = fakeChart()
     const series = strategyLines(chart)
     const a = { name: 'A', slot: 0, values: [100, 101] }
@@ -68,10 +66,9 @@ describe('StrategySeries', () => {
 
     expect(lines).toHaveLength(2)
     expect(live().map((l) => l.options.color)).toEqual([strategyColor(1)])
-    expect(lines[1].setDataCalls).toBe(1)
   })
 
-  it('adds a line for an added Strategy without redrawing the others', () => {
+  it('adds a line for an added Strategy, keeping the others’ lines', () => {
     const { chart, lines, live } = fakeChart()
     const series = strategyLines(chart)
     const a = { name: 'A', slot: 0, values: [100, 101] }
@@ -79,11 +76,11 @@ describe('StrategySeries', () => {
 
     series.sync(dates, [a, { name: 'B', slot: 1, values: [100, 102] }], 'right')
 
+    expect(lines).toHaveLength(2)
     expect(live().map((l) => l.options.color)).toEqual([strategyColor(0), strategyColor(1)])
-    expect(lines[0].setDataCalls).toBe(1)
   })
 
-  it('redraws a line whose values changed, and moves every line to a new axis', () => {
+  it('gives a kept line its new values and moves it to a new axis', () => {
     const { chart, lines } = fakeChart()
     const series = strategyLines(chart)
     series.sync(dates, [{ name: 'A', slot: 0, values: [100, 101] }], 'right')

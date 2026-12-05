@@ -20,13 +20,12 @@ export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
   return useQuery({
     queryKey: ['performance-buckets', request],
     queryFn: ({ signal }) => fetchPerformanceBuckets(request, signal),
-    staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
 }
 
 export function useIndices() {
-  return useQuery({ queryKey: ['indices'], queryFn: ({ signal }) => fetchIndices(signal), staleTime: Infinity })
+  return useQuery({ queryKey: ['indices'], queryFn: ({ signal }) => fetchIndices(signal) })
 }
 
 type LevelsResult = { data?: LevelsResponse; isFetching: boolean; error: Error | null }
@@ -51,12 +50,11 @@ function combineLevels(results: LevelsResult[]) {
  * is cached on its own, so adding, removing or swapping one doesn't refetch the others. While a newly
  * selected Index loads, `data` is still the previous selection's (see `levelsOnShow`).
  */
-export function useLevels(benchmark: string, strategies: string[]) {
+function useLevels(benchmark: string, strategies: string[]) {
   const levels = useQueries({
     queries: [benchmark, ...strategies].map((name) => ({
       queryKey: ['levels', name],
       queryFn: ({ signal }) => fetchLevels([name], signal),
-      staleTime: Infinity,
     })),
     combine: combineLevels,
   })
@@ -99,18 +97,18 @@ export function useDrawdowns(benchmark: string, strategies: string[], range: Dat
   return useQuery({
     queryKey: ['drawdowns', benchmark, strategies, range.start, range.end],
     queryFn: ({ signal }) => fetchDrawdowns(benchmark, strategies, range, signal),
-    staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
 }
 
-/** The Benchmark's `n` deepest Drawdown Periods over a Window; the backend calculates them. */
+/**
+ * The Benchmark's `n` deepest Drawdown Periods over a Window; the backend calculates them. The previous
+ * request's are not kept while the new ones load, as their bands would sit in the wrong place.
+ */
 export function useDrawdownPeriods(benchmark: string, range: DateRange, n: number) {
   return useQuery({
     queryKey: ['drawdown-periods', benchmark, range.start, range.end, n],
     queryFn: ({ signal }) => fetchDrawdownPeriods(benchmark, range, n, signal),
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -119,7 +117,6 @@ export function useDrawdownPerformance(benchmark: string, strategies: string[], 
   return useQuery({
     queryKey: ['drawdown-performance', benchmark, strategies, range.start, range.end, n],
     queryFn: ({ signal }) => fetchDrawdownPerformance(benchmark, strategies, range, n, signal),
-    staleTime: Infinity,
     placeholderData: keepPreviousData,
   })
 }
