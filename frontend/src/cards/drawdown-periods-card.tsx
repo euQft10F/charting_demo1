@@ -25,7 +25,7 @@ export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
       description="Levels of the Benchmark and Strategies, with the Benchmark's deepest Drawdown Periods shaded from peak to trough."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} />
+          <WindowFields value={selection} onChange={setSelection} history={history} />
           <PeriodCountField value={count} onChange={setCount} />
           <LabelledCheckbox label="Rebase to 100" checked={rebased} onCheckedChange={setRebased} />
         </div>

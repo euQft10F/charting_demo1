@@ -6,6 +6,7 @@ import { SelectItem } from '@/components/ui/select'
 import { SegmentedField } from '@/components/segmented-field'
 import { SelectField } from '@/components/select-field'
 import { StrategiesField } from '@/components/strategies-field'
+import type { IndicesResponse } from '@/lib/api'
 import { chooseBenchmark } from '@/lib/strategies'
 import { customWindowErrors, WINDOW_CHOICES, type DateRange } from '@/lib/window'
 import type { WindowSelection } from '@/lib/window-selection'
@@ -13,9 +14,8 @@ import type { WindowSelection } from '@/lib/window-selection'
 interface WindowFieldsProps {
   value: WindowSelection
   onChange: (selection: WindowSelection) => void
-  indices: string[]
-  /** The dates the history covers, which bound a Custom Window. */
-  available: DateRange
+  /** The Indices on offer, and the dates they cover, which bound a Custom Window. */
+  history: IndicesResponse
   /** Offer "None" for the Benchmark, which the selection holds as an empty string. */
   optionalBenchmark?: boolean
 }
@@ -23,7 +23,7 @@ interface WindowFieldsProps {
 /** Select items can't have an empty value, so a "None" Benchmark travels as this stand-in. */
 const NONE = '__none__'
 
-export function WindowFields({ value, onChange, indices, available, optionalBenchmark = false }: WindowFieldsProps) {
+export function WindowFields({ value, onChange, history, optionalBenchmark = false }: WindowFieldsProps) {
   const id = useId()
   return (
     <div className="flex flex-wrap items-start gap-3">
@@ -37,7 +37,7 @@ export function WindowFields({ value, onChange, indices, available, optionalBenc
         }}
       >
         {optionalBenchmark && <SelectItem value={NONE}>None</SelectItem>}
-        {indices.map((i) => (
+        {history.indices.map((i) => (
           // Disabled when choosing it would leave no Strategy.
           <SelectItem key={i} value={i} disabled={!chooseBenchmark(value, i)}>
             {i}
@@ -48,7 +48,7 @@ export function WindowFields({ value, onChange, indices, available, optionalBenc
         <FieldLabel htmlFor={`${id}-strategies`}>Strategies</FieldLabel>
         <StrategiesField
           id={`${id}-strategies`}
-          indices={indices.filter((i) => i !== value.benchmark)}
+          indices={history.indices.filter((i) => i !== value.benchmark)}
           slots={value.strategies}
           onChange={(strategies) => onChange({ ...value, strategies })}
         />
@@ -62,7 +62,7 @@ export function WindowFields({ value, onChange, indices, available, optionalBenc
       {value.window.preset === 'Custom' && (
         <CustomWindowFields
           value={value.window}
-          available={available}
+          available={history}
           onChange={(dates) => onChange({ ...value, window: { preset: 'Custom', ...dates } })}
         />
       )}

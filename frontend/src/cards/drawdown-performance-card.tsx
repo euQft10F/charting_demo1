@@ -19,7 +19,7 @@ export function DrawdownPerformanceCard({ history, axisSide }: CardProps) {
       description="Return of the Benchmark and each Strategy from the start to the end of each of the Benchmark's deepest Drawdown Periods."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} />
+          <WindowFields value={selection} onChange={setSelection} history={history} />
           <PeriodCountField value={count} onChange={setCount} />
         </div>
       }

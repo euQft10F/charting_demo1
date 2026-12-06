@@ -21,7 +21,7 @@ export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
       description={`Mean ${frequency} return of the Benchmark and each Strategy in each Performance Bucket, ranked by the Benchmark's ${frequency} return.`}
       controls={
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
-          <WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} />
+          <WindowFields value={selection} onChange={setSelection} history={history} />
           <SegmentedField label="Returns" options={RETURN_FREQUENCIES} value={frequency} onChange={setFrequency} />
         </div>
       }

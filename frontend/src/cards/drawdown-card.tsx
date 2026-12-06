@@ -17,7 +17,7 @@ export function DrawdownCard({ history, axisSide }: CardProps) {
     <ChartCard
       title="Drawdown Chart"
       description="Drawdowns of the Benchmark and Strategies over the Window; set the Benchmark to None to show just the Strategies."
-      controls={<WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} optionalBenchmark />}
+      controls={<WindowFields value={selection} onChange={setSelection} history={history} optionalBenchmark />}
       legend={data && { benchmark: data.benchmark?.name, strategies: lines }}
       isFetching={drawdowns.isFetching}
       error={drawdowns.error}

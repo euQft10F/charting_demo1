@@ -43,7 +43,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       description="Levels of the Benchmark and Strategies over the Window, optionally with each one's Cumulative Difference against the chosen Reference below."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} />
+          <WindowFields value={selection} onChange={setSelection} history={history} />
           <LabelledCheckbox
             label="Cumulative Difference"
             checked={showDifference}
