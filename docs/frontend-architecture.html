@@ -66,7 +66,7 @@
 <body>
 <header>
   <h1>Performance <span>Charting</span> · Frontend</h1>
-  <p>React 19 · TypeScript · Vite · TanStack Query · react-hook-form + zod · shadcn/ui · Lightweight Charts + ECharts — <code>frontend/src/</code></p>
+  <p>React 19 · TypeScript · Vite · TanStack Query · zod · shadcn/ui · Lightweight Charts + ECharts — <code>frontend/src/</code></p>
   <nav>
     <a href="#big-picture">Big picture</a><a href="#layers">Layers</a><a href="#tree">Component tree</a>
     <a href="#where">Where maths happens</a><a href="#flow">Data flow</a><a href="#loading">Loading behaviour</a>
@@ -79,7 +79,7 @@
 
 <section id="big-picture">
   <h2><small>1</small>The big picture</h2>
-  <p class="lede">One page, five independent chart cards. Each card owns its own Benchmark / Strategies / Window form; only the Axis Side is shared. Server state lives in TanStack Query; nothing is refetched once loaded.</p>
+  <p class="lede">One page, five independent chart cards. Each card owns its own Benchmark / Strategies / Window selection; only the Axis Side is shared. Server state lives in TanStack Query; nothing is refetched once loaded.</p>
   <pre class="mermaid">
 flowchart TB
   App["App.tsx<br/>useIndices() · axisSide state"] --> C1["Comparison"] & C2["Drawdown"] & C3["Drawdown Periods"] & C4["Performance Buckets"] & C5["Drawdown Performance"]
@@ -101,28 +101,28 @@ flowchart TB
   <div class="two">
 <pre>src/
 ├── <span class="k">App.tsx</span>          <span class="c"># bootstrap, shared Axis Side, the 5 cards</span>
-├── <span class="k">cards/</span>           <span class="c"># one per chart: form + queries + chart</span>
+├── <span class="k">cards/</span>           <span class="c"># one per chart: selection + queries + chart</span>
 │   ├── bars-card.tsx   <span class="c"># shared shell for both bar charts</span>
 │   └── *-card.tsx
 ├── <span class="k">charts/</span>          <span class="c"># React wrappers around chart libraries</span>
 │   ├── lightweight.ts  <span class="c"># theme + series option helpers</span>
 │   ├── strategy-series.ts <span class="c"># add/remove/update one series per Strategy</span>
 │   └── *-chart.tsx
-├── <span class="k">components/</span>      <span class="c"># ChartCard shell, form fields</span>
+├── <span class="k">components/</span>      <span class="c"># ChartCard shell, control fields</span>
 │   └── ui/             <span class="c"># shadcn/ui primitives (generated)</span>
 └── <span class="k">lib/</span>
     ├── api.ts          <span class="c"># fetchers + zod schemas (mirror Pydantic)</span>
     ├── queries.ts      <span class="c"># TanStack Query hooks</span>
-    ├── window-form.ts  <span class="c"># useWindowForm: form, validation, applied values</span>
-    ├── window.ts       <span class="c"># presets → dates, slicing Levels</span>
+    ├── window-selection.ts <span class="c"># useWindowSelection: a card's selection state</span>
+    ├── window.ts       <span class="c"># presets → dates, Custom Window checks, slicing Levels</span>
     ├── strategies.ts   <span class="c"># colour slots</span>
     ├── comparison.ts   <span class="c"># Rebase, Cumulative Difference</span>
     └── colors.ts       <span class="c"># CHART_THEME: the one palette</span></pre>
     <div class="grid" style="grid-template-columns:1fr">
-      <div class="tile red"><b>cards/ — composition</b><p>Calls <code>useWindowForm</code>, the query hooks and local <code>useState</code> toggles; hands plain arrays to a chart inside a <code>ChartCard</code>.</p></div>
+      <div class="tile red"><b>cards/ — composition</b><p>Calls <code>useWindowSelection</code>, the query hooks and local <code>useState</code> toggles; hands plain arrays to a chart inside a <code>ChartCard</code>.</p></div>
       <div class="tile blue"><b>charts/ — rendering</b><p>Receive ready-to-draw data. Create the library chart once, then push changes into it through small effects.</p></div>
       <div class="tile amber"><b>lib/ — logic & data</b><p>Pure functions with <code>*.test.ts</code> beside them (Vitest), plus the hooks that talk to the backend.</p></div>
-      <div class="tile grey"><b>components/ — UI shell</b><p><code>ChartCard</code> gives every chart the same title, controls, legend, spinner, error/empty message and full-screen toggle.</p></div>
+      <div class="tile grey"><b>components/ — UI shell</b><p><code>ChartCard</code> gives every chart the same title, controls, legend, spinner, error/empty message and full-screen toggle. <code>WindowFields</code> holds the Benchmark, Strategies and Window controls.</p></div>
     </div>
   </div>
 </section>
@@ -134,13 +134,13 @@ flowchart TB
 <pre>&lt;App&gt;                               <span class="c">useIndices() → names + date range</span>
   axisSide: 'left' | 'right'
   &lt;ComparisonCard history axisSide onAxisSideChange&gt;
-    useWindowForm(history)          <span class="c">→ benchmark, strategies, range</span>
+    useWindowSelection(history)     <span class="c">→ selection, setSelection, benchmark, strategies, range</span>
     useState: rebased, logScale, showDifference, reference
     useWindowLevels(...)            <span class="c">→ levels, sliced, shown</span>
     cumulativeDifferences(...)      <span class="c">in the browser</span>
     &lt;ChartCard title legend isFetching error emptyReason&gt;
       controls:
-        &lt;WindowFields&gt;              <span class="c">Benchmark · Strategies · Window</span>
+        &lt;WindowFields value onChange history&gt; <span class="c">Benchmark · Strategies · Window</span>
         &lt;ReferenceField&gt; &lt;LabelledCheckbox&gt;×4
       &lt;ComparisonChart dates benchmark strategies …&gt;
   &lt;DrawdownCard&gt;                    <span class="c">Benchmark may be None</span>
@@ -180,22 +180,23 @@ flowchart TB
 </section>
 
 <section id="flow">
-  <h2><small>5</small>From a form change to pixels</h2>
-  <p class="lede">The form validates on every change, but charts only follow <em>valid</em> selections; the query key does the rest.</p>
+  <h2><small>5</small>From a control change to pixels</h2>
+  <p class="lede">The controls only ever set a <em>valid</em> selection, so the card's state is always safe to chart; the query key does the rest.</p>
   <pre class="mermaid">
 sequenceDiagram
   participant U as User
-  participant F as useWindowForm
+  participant W as WindowFields
+  participant S as useWindowSelection
   participant Q as TanStack Query
   participant API as lib/api.ts
   participant Ch as Chart
-  U->>F: pick Strategy / Window preset / dates
-  F->>F: zod schema (Custom Window checks)
-  alt invalid (e.g. end before start)
-    F-->>Ch: keep last applied values: chart unchanged
+  U->>W: pick Benchmark / Strategy / Window preset / dates
+  alt Custom Window dates invalid (e.g. end before start)
+    W-->>U: message under the date, selection and chart unchanged
   else valid
-    F->>F: applied = values · resolveWindow(preset) → {start,end}
-    F->>Q: new query key [name, benchmark, strategies, start, end, …]
+    W->>S: setSelection(next)
+    S->>S: resolveWindow(window) → {start,end}
+    S->>Q: new query key [name, benchmark, strategies, start, end, …]
     alt key already cached
       Q-->>Ch: data at once (staleTime ∞)
     else not cached
@@ -214,11 +215,13 @@ resolveWindow(choice, available)
   1W/1M/3M/1Y/5Y → latest date minus Lookback
                     (clamped to history start;
                      month maths clamps Mar 31 → Feb 28)</pre>
-<pre><span class="c">// lib/window-form.ts</span>
-useAppliedValues(schema, values)
-  if values parse and differ from applied
-    applied = values          <span class="c">// charts follow</span>
-  return applied              <span class="c">// else keep the last valid</span></pre>
+<pre><span class="c">// components/window-fields.tsx</span>
+CustomWindowFields
+  draft = dates as typed      <span class="c">// local state</span>
+  errors = customWindowErrors(draft, history)
+  show the first error under each date
+  if no errors: onChange(draft) <span class="c">// charts follow</span>
+                              <span class="c">// else keep the last valid</span></pre>
   </div>
 </section>
 
@@ -237,7 +240,7 @@ useAppliedValues(schema, values)
 
 <section id="slots">
   <h2><small>7</small>Strategy colour slots</h2>
-  <p class="lede">A Strategy keeps its colour for as long as it is selected. The form stores Strategies as five slots, not a list.</p>
+  <p class="lede">A Strategy keeps its colour for as long as it is selected. The selection stores Strategies as five slots, not a list.</p>
   <div class="swatches">
     <span><i style="background:#8a8a8a"></i>Benchmark</span>
     <span><i style="background:#d0202e"></i>slot 1</span><span><i style="background:#257de0"></i>slot 2</span>
@@ -259,7 +262,9 @@ removeStrategy(slots, name) <span class="c">// free it, others stay</span>
 selectedStrategies(slots)   <span class="c">// → [{ name, slot }] in slot order</span>
 chooseBenchmark(sel, name)  <span class="c">// a Strategy promoted to Benchmark leaves</span>
                             <span class="c">// the Strategies; if it was the only one,</span>
-                            <span class="c">// the old Benchmark takes its place</span></pre>
+                            <span class="c">// the old Benchmark takes its place;</span>
+                            <span class="c">// null if none could (old Benchmark None),</span>
+                            <span class="c">// so that option is disabled</span></pre>
   </div>
 </section>
 
@@ -308,8 +313,8 @@ effect [categories, benchmark, strategies, axisSide]
 <section id="approaches">
   <h2><small>9</small>Approaches worth knowing</h2>
   <div class="grid">
-    <div class="tile red"><b>Independent cards</b><p>Each card has its own form, so charts can compare different selections side by side. The shared state is just <code>axisSide</code>, which lives in <code>App</code> and resets on reload.</p></div>
-    <div class="tile blue"><b>Validate at the boundary</b><p>Every response goes through a zod schema mirroring the Pydantic model. Form input goes through zod too, via react-hook-form's resolver.</p></div>
+    <div class="tile red"><b>Independent cards</b><p>Each card has its own <code>useState</code> selection, so charts can compare different selections side by side. The shared state is just <code>axisSide</code>, which lives in <code>App</code> and resets on reload.</p></div>
+    <div class="tile blue"><b>Validate at the boundary</b><p>Every response goes through a zod schema mirroring the Pydantic model. Control input needs no schema: the selects can only offer valid choices, and the Custom Window dates are checked by <code>customWindowErrors</code>.</p></div>
     <div class="tile teal"><b>One palette</b><p><code>CHART_THEME</code> in <code>lib/colors.ts</code> styles both libraries and the legend. Checked with a palette validator; the legend is always shown because some pairs are borderline for colour-blind readers.</p></div>
     <div class="tile amber"><b>GLOSSARY names in code</b><p>Benchmark, Strategy, Window, Rebase, Reference, Drawdown Period: the code, UI labels and docs use the same words.</p></div>
     <div class="tile violet"><b>Pure logic, tested</b><p><code>window</code>, <code>strategies</code>, <code>comparison</code>, <code>drawdown-periods</code>, <code>api</code> and <code>strategy-series</code> have Vitest tests next to them.</p></div>
@@ -319,7 +324,7 @@ effect [categories, benchmark, strategies, axisSide]
 </section>
 
 </main>
-<footer>Generated from the code at commit fce00ff · see also GLOSSARY.md and docs/adr/</footer>
+<footer>Generated from the code at commit 76f57f3 · see also GLOSSARY.md and docs/adr/</footer>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
   mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
