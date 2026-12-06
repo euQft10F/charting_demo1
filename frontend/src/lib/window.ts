@@ -84,3 +84,18 @@ export function sliceLevels(levels: IndexLevels, range: DateRange): IndexLevels 
     strategies: levels.strategies.map(slice),
   }
 }
+
+/** Why a Custom Window's dates can't be used, by field. */
+export type CustomWindowErrors = Partial<Record<keyof DateRange, string>>
+
+/** The first problem with each of a Custom Window's dates; empty when they can be used. */
+export function customWindowErrors(range: DateRange, available: DateRange): CustomWindowErrors {
+  const errors: CustomWindowErrors = {}
+  if (!range.start) errors.start = 'Choose a start date'
+  if (!range.end) errors.end = 'Choose an end date'
+  if (!range.start || !range.end) return errors
+  if (range.start >= range.end) errors.end = 'End must be after start'
+  if (range.start < available.start) errors.start ??= `History starts ${available.start}`
+  if (range.end > available.end) errors.end ??= `History ends ${available.end}`
+  return errors
+}

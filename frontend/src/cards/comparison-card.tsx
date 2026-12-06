@@ -10,7 +10,7 @@ import { WindowFields } from '@/components/window-fields'
 import type { AxisSide } from '@/lib/axis-side'
 import { cumulativeDifferences, referencePosition } from '@/lib/comparison'
 import { useWindowLevels } from '@/lib/queries'
-import { useWindowForm } from '@/lib/window-form'
+import { useWindowSelection } from '@/lib/window-selection'
 
 interface ComparisonCardProps extends CardProps {
   /** Changes the shared Axis Side; only this card offers the control. */
@@ -18,7 +18,7 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { control, benchmark, strategies, range } = useWindowForm(history)
+  const { selection, setSelection, benchmark, strategies, range } = useWindowSelection(history)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
@@ -43,7 +43,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       description="Levels of the Benchmark and Strategies over the Window, optionally with each one's Cumulative Difference against the chosen Reference below."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields control={control} indices={history.indices} />
+          <WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} />
           <LabelledCheckbox
             label="Cumulative Difference"
             checked={showDifference}

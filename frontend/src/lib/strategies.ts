@@ -57,11 +57,13 @@ export interface IndexSelection {
 
 /**
  * Makes `benchmark` the Benchmark. If it was a Strategy, it leaves the Strategies; if it was the only
- * one, the old Benchmark (unless None) takes its place, in slot 1.
+ * one, the old Benchmark takes its place, in slot 1. Gives null when the old Benchmark was None, as no
+ * Strategy would be left.
  */
-export function chooseBenchmark(selection: IndexSelection, benchmark: string): IndexSelection {
+export function chooseBenchmark(selection: IndexSelection, benchmark: string): IndexSelection | null {
   const strategies = removeStrategy(selection.strategies, benchmark)
   const emptied = selection.strategies.includes(benchmark) && strategies.every((s) => s === null)
-  if (!emptied || !selection.benchmark) return { benchmark, strategies }
+  if (!emptied) return { benchmark, strategies }
+  if (!selection.benchmark) return null
   return { benchmark, strategies: addStrategy(strategies, selection.benchmark) }
 }

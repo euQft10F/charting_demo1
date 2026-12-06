@@ -9,10 +9,10 @@ import { DEFAULT_PERIOD_COUNT, PeriodCountField } from '@/components/period-coun
 import { WindowFields } from '@/components/window-fields'
 import { periodsToShade } from '@/lib/drawdown-periods'
 import { useDrawdownPeriods, useWindowLevels } from '@/lib/queries'
-import { useWindowForm } from '@/lib/window-form'
+import { useWindowSelection } from '@/lib/window-selection'
 
 export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
-  const { control, benchmark, strategies, range } = useWindowForm(history)
+  const { selection, setSelection, benchmark, strategies, range } = useWindowSelection(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
   const [rebased, setRebased] = useState(true)
 
@@ -25,7 +25,7 @@ export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
       description="Levels of the Benchmark and Strategies, with the Benchmark's deepest Drawdown Periods shaded from peak to trough."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields control={control} indices={history.indices} />
+          <WindowFields value={selection} onChange={setSelection} indices={history.indices} available={history} />
           <PeriodCountField value={count} onChange={setCount} />
           <LabelledCheckbox label="Rebase to 100" checked={rebased} onCheckedChange={setRebased} />
         </div>

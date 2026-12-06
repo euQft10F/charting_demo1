@@ -1,0 +1,35 @@
+import { useState } from 'react'
+
+import {
+  addStrategy,
+  MAX_STRATEGIES,
+  selectedStrategies,
+  type IndexSelection,
+  type StrategySlots,
+} from '@/lib/strategies'
+import { DEFAULT_PRESET, resolveWindow, type DateRange, type WindowChoice } from '@/lib/window'
+
+const DEFAULT_BENCHMARK = 'Alpha Equity'
+const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array(MAX_STRATEGIES).fill(null), 'Gamma Momentum')
+
+/** What a chart card's controls choose: a Benchmark (empty for None), its Strategies and the Window. */
+export interface WindowSelection extends IndexSelection {
+  window: WindowChoice
+}
+
+/**
+ * The Benchmark, Strategies and Window a chart card shows, which its controls only ever set to a
+ * valid selection: the selection and its setter, and from it the Benchmark, the Strategies (and their
+ * names) in slot order, and the Window resolved to concrete dates.
+ */
+export function useWindowSelection(available: DateRange) {
+  const [selection, setSelection] = useState<WindowSelection>(() => ({
+    benchmark: DEFAULT_BENCHMARK,
+    strategies: DEFAULT_STRATEGIES,
+    window: { preset: DEFAULT_PRESET, start: available.start, end: available.end },
+  }))
+  const strategies = selectedStrategies(selection.strategies)
+  const strategyNames = strategies.map((s) => s.name)
+  const range = resolveWindow(selection.window, available)
+  return { selection, setSelection, benchmark: selection.benchmark, strategies, strategyNames, range }
+}

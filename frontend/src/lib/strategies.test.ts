@@ -83,10 +83,7 @@ describe('chooseBenchmark', () => {
     })
   })
 
-  it('leaves no Strategy when the old Benchmark was None', () => {
-    expect(chooseBenchmark({ benchmark: '', strategies: ['A', null, null, null, null] }, 'A')).toEqual({
-      benchmark: 'A',
-      strategies: [null, null, null, null, null],
-    })
+  it('refuses, as there would be no Strategy left, when the old Benchmark was None', () => {
+    expect(chooseBenchmark({ benchmark: '', strategies: ['A', null, null, null, null] }, 'A')).toBeNull()
   })
 })

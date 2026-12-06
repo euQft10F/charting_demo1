@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface SelectFieldProps {
@@ -11,7 +11,6 @@ interface SelectFieldProps {
   children: ReactNode
   className?: string
   disabled?: boolean
-  error?: { message?: string }
 }
 
 /** A labelled single-choice dropdown. */
@@ -22,11 +21,10 @@ export function SelectField({
   children,
   className,
   disabled,
-  error,
 }: SelectFieldProps) {
   const id = useId()
   return (
-    <Field className={className} data-disabled={disabled} data-invalid={!!error}>
+    <Field className={className} data-disabled={disabled}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select value={value} onValueChange={onValueChange} disabled={disabled}>
         <SelectTrigger id={id} className="w-full">
@@ -34,7 +32,6 @@ export function SelectField({
         </SelectTrigger>
         <SelectContent>{children}</SelectContent>
       </Select>
-      <FieldError errors={[error]} />
     </Field>
   )
 }

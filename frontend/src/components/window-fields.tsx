@@ -1,5 +1,4 @@
-import { useId } from 'react'
-import { Controller, useController, type Control } from 'react-hook-form'
+import { useId, useState } from 'react'
 
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -7,88 +6,100 @@ import { SelectItem } from '@/components/ui/select'
 import { SegmentedField } from '@/components/segmented-field'
 import { SelectField } from '@/components/select-field'
 import { StrategiesField } from '@/components/strategies-field'
-import { chooseBenchmark, type IndexSelection } from '@/lib/strategies'
-import { WINDOW_CHOICES } from '@/lib/window'
-import type { WindowValues } from '@/lib/window-form'
+import { chooseBenchmark } from '@/lib/strategies'
+import { customWindowErrors, WINDOW_CHOICES, type DateRange } from '@/lib/window'
+import type { WindowSelection } from '@/lib/window-selection'
 
 interface WindowFieldsProps {
-  control: Control<WindowValues>
+  value: WindowSelection
+  onChange: (selection: WindowSelection) => void
   indices: string[]
-  /** Offer "None" for the Benchmark, which the form stores as an empty string. */
+  /** The dates the history covers, which bound a Custom Window. */
+  available: DateRange
+  /** Offer "None" for the Benchmark, which the selection holds as an empty string. */
   optionalBenchmark?: boolean
 }
 
 /** Select items can't have an empty value, so a "None" Benchmark travels as this stand-in. */
 const NONE = '__none__'
 
-export function WindowFields({ control, indices, optionalBenchmark = false }: WindowFieldsProps) {
-  const benchmark = useController({ control, name: 'benchmark' })
-  const strategies = useController({ control, name: 'strategies' })
-  const preset = useController({ control, name: 'preset' })
-  const selection: IndexSelection = {
-    benchmark: benchmark.field.value,
-    strategies: strategies.field.value,
-  }
+export function WindowFields({ value, onChange, indices, available, optionalBenchmark = false }: WindowFieldsProps) {
   const id = useId()
   return (
     <div className="flex flex-wrap items-start gap-3">
       <SelectField
         label="Benchmark"
         className="w-44"
-        value={selection.benchmark || NONE}
+        value={value.benchmark || NONE}
         onValueChange={(v) => {
-          const next = chooseBenchmark(selection, v === NONE ? '' : v)
-          benchmark.field.onChange(next.benchmark)
-          strategies.field.onChange(next.strategies)
+          const next = chooseBenchmark(value, v === NONE ? '' : v)
+          if (next) onChange({ ...value, ...next })
         }}
-        error={benchmark.fieldState.error}
       >
         {optionalBenchmark && <SelectItem value={NONE}>None</SelectItem>}
         {indices.map((i) => (
-          <SelectItem key={i} value={i}>
+          // Disabled when choosing it would leave no Strategy.
+          <SelectItem key={i} value={i} disabled={!chooseBenchmark(value, i)}>
             {i}
           </SelectItem>
         ))}
       </SelectField>
-      <Field className="w-56" data-invalid={strategies.fieldState.invalid}>
+      <Field className="w-56">
         <FieldLabel htmlFor={`${id}-strategies`}>Strategies</FieldLabel>
         <StrategiesField
           id={`${id}-strategies`}
-          indices={indices.filter((i) => i !== selection.benchmark)}
-          slots={selection.strategies}
-          onChange={strategies.field.onChange}
-          invalid={strategies.fieldState.invalid}
+          indices={indices.filter((i) => i !== value.benchmark)}
+          slots={value.strategies}
+          onChange={(strategies) => onChange({ ...value, strategies })}
         />
-        <FieldError errors={[strategies.fieldState.error]} />
       </Field>
       <SegmentedField
         label="Window"
         options={WINDOW_CHOICES}
-        value={preset.field.value}
-        onChange={preset.field.onChange}
+        value={value.window.preset}
+        onChange={(preset) => onChange({ ...value, window: { ...value.window, preset } })}
       />
-      {preset.field.value === 'Custom' &&
-        (['start', 'end'] as const).map((bound) => (
-          <Controller
-            key={bound}
-            control={control}
-            name={bound}
-            render={({ field, fieldState }) => (
-              <Field className="w-40" data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${id}-${bound}`}>
-                  {bound === 'start' ? 'From' : 'To'}
-                </FieldLabel>
-                <Input
-                  id={`${id}-${bound}`}
-                  type="date"
-                  aria-invalid={fieldState.invalid}
-                  {...field}
-                />
-                <FieldError errors={[fieldState.error]} />
-              </Field>
-            )}
-          />
-        ))}
+      {value.window.preset === 'Custom' && (
+        <CustomWindowFields
+          value={value.window}
+          available={available}
+          onChange={(dates) => onChange({ ...value, window: { preset: 'Custom', ...dates } })}
+        />
+      )}
     </div>
   )
+}
+
+interface CustomWindowFieldsProps {
+  value: DateRange
+  available: DateRange
+  /** Called only with dates that can be used. */
+  onChange: (dates: DateRange) => void
+}
+
+/**
+ * The From and To dates of a Custom Window. Holds the dates as typed and shows why they can't be used;
+ * the chart keeps the last valid Custom Window until they can.
+ */
+function CustomWindowFields({ value, available, onChange }: CustomWindowFieldsProps) {
+  const id = useId()
+  const [draft, setDraft] = useState<DateRange>({ start: value.start, end: value.end })
+  const errors = customWindowErrors(draft, available)
+  return (['start', 'end'] as const).map((bound) => (
+    <Field key={bound} className="w-40" data-invalid={!!errors[bound]}>
+      <FieldLabel htmlFor={`${id}-${bound}`}>{bound === 'start' ? 'From' : 'To'}</FieldLabel>
+      <Input
+        id={`${id}-${bound}`}
+        type="date"
+        aria-invalid={!!errors[bound]}
+        value={draft[bound]}
+        onChange={(e) => {
+          const next = { ...draft, [bound]: e.target.value }
+          setDraft(next)
+          if (Object.keys(customWindowErrors(next, available)).length === 0) onChange(next)
+        }}
+      />
+      <FieldError errors={[errors[bound] ? { message: errors[bound] } : undefined]} />
+    </Field>
+  ))
 }
