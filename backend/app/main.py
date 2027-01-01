@@ -1,7 +1,8 @@
 import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Annotated, NamedTuple
+from dataclasses import dataclass
+from typing import Annotated
 
 import pandas as pd
 from fastapi import Depends, FastAPI, Query, Request
@@ -9,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.buckets import BUCKET_LABELS, Frequency, bucket_means
-from app.catalogue import Catalogue, UnknownIndex
+from app.catalogue import Catalogue, UnknownIndex, entry
 from app.data import get_dataset
 from app.drawdowns import Episode, deepest_drawdown_episodes, drawdown
 from app.owner import get_owner
@@ -72,7 +73,7 @@ def invalid_request(request: Request, error: RequestValidationError) -> JSONResp
     """A 422 whose `detail` is one string, to show as it is, rather than FastAPI's list."""
     messages = [
         # Our own checks say it all; Pydantic's need to say where.
-        problem["msg"].removeprefix("Value error, ")
+        str(problem["ctx"]["error"])
         if problem["type"] == "value_error"
         else f"{'.'.join(str(part) for part in problem['loc'][1:])}: {problem['msg']}."
         for problem in error.errors()
@@ -80,7 +81,8 @@ def invalid_request(request: Request, error: RequestValidationError) -> JSONResp
     return JSONResponse({"detail": " ".join(messages)}, status_code=422)
 
 
-class Window(NamedTuple):
+@dataclass(frozen=True)
+class Window:
     """The days from the `start` to the `end` query parameter."""
 
     start: dt.date
@@ -90,19 +92,17 @@ class Window(NamedTuple):
         """The days of the Window; a running maximum over them starts afresh on the first day."""
         return levels.loc[pd.Timestamp(self.start) : pd.Timestamp(self.end)]
 
+    def select(self, catalogue: Catalogue, names: list[str]) -> tuple[pd.DataFrame, EmptyReason]:
+        """The Levels of the named Indices on their Shared Days in the Window, and why there is
+        nothing to draw of them, if so."""
+        shared = catalogue.levels(names)
+        levels = self.cut(shared)
+        if shared.empty:
+            return levels, "no_shared_days"
+        return levels, "too_few_days" if len(levels) < 2 else None
 
-def window_of(start: dt.date, end: dt.date) -> Window:
-    return Window(start, end)
 
-
-Windowed = Annotated[Window, Depends(window_of)]
-
-
-def empty_reason(levels: pd.DataFrame, window: pd.DataFrame) -> EmptyReason:
-    """Why `window`, cut from the selection's `levels`, has nothing to draw."""
-    if levels.empty:
-        return "no_shared_days"
-    return "too_few_days" if len(window) < 2 else None
+Windowed = Annotated[Window, Depends()]
 
 
 @app.get("/api/indices")
@@ -120,7 +120,9 @@ def upload_indices(
         for i in upload.indices
     }
     store.add(owner, new, reserved=[str(c) for c in data.columns])
-    return IndicesResponse(indices=[e for e in Catalogue(data, new).entries() if e.uploaded])
+    return IndicesResponse(
+        indices=[entry(name, levels, uploaded=True) for name, levels in new.items()]
+    )
 
 
 @app.get("/api/drawdown-periods")
@@ -155,8 +157,7 @@ def drawdown_performance(
     n: PeriodCount = 2,
 ) -> BarsResponse:
     names = [benchmark, *strategy]
-    shared = catalogue.levels(names)
-    levels = window.cut(shared)
+    levels, reason = window.select(catalogue, names)
     episodes = deepest_drawdown_episodes(levels[benchmark], n)
     peaks = [e.peak for e in episodes]
     troughs = [e.trough for e in episodes]
@@ -170,7 +171,7 @@ def drawdown_performance(
             Series(name=name, values=values)
             for name, values in zip(names, returns.T.tolist(), strict=True)
         ],
-        empty_reason=empty_reason(shared, levels),
+        empty_reason=reason,
     )
 
 
@@ -178,8 +179,7 @@ def drawdown_performance(
 def drawdowns(
     catalogue: Charted, window: Windowed, strategy: Strategies, benchmark: str | None = None
 ) -> DrawdownsResponse:
-    shared = catalogue.levels([benchmark, *strategy] if benchmark else strategy)
-    levels = window.cut(shared)
+    levels, reason = window.select(catalogue, [benchmark, *strategy] if benchmark else strategy)
 
     def drawdown_series(name: str) -> Series:
         return Series(name=name, values=drawdown(levels[name]).round(4).tolist())
@@ -188,7 +188,7 @@ def drawdowns(
         dates=[d.date() for d in levels.index],
         benchmark=drawdown_series(benchmark) if benchmark else None,
         strategies=[drawdown_series(s) for s in strategy],
-        empty_reason=empty_reason(shared, levels),
+        empty_reason=reason,
     )
 
 
@@ -211,13 +211,12 @@ def performance_buckets(
     frequency: Frequency = "daily",
 ) -> BarsResponse:
     names = [benchmark, *strategy]
-    shared = catalogue.levels(names)
-    levels = window.cut(shared)
+    levels, reason = window.select(catalogue, names)
     means = bucket_means(levels, benchmark, strategy, frequency)
     return BarsResponse(
         categories=BUCKET_LABELS if means[0] else [],
         series=[
             Series(name=name, values=values) for name, values in zip(names, means, strict=True)
         ],
-        empty_reason=empty_reason(shared, levels),
+        empty_reason=reason,
     )

@@ -18,6 +18,6 @@ export function emptyMessageFor(reason: EmptyReason | undefined) {
  */
 export function levelsEmptyMessage(sharedDays: string[] | undefined, windowDays: string[] | undefined) {
   if (!sharedDays || !windowDays) return undefined
-  if (sharedDays.length === 0) return MESSAGES.no_shared_days
-  return windowDays.length < 2 ? MESSAGES.too_few_days : undefined
+  if (sharedDays.length === 0) return emptyMessageFor('no_shared_days')
+  return emptyMessageFor(windowDays.length < 2 ? 'too_few_days' : null)
 }

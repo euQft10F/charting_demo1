@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { availableRange, customWindowErrors, cutToWindow, listedSpan, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
+import { availableRange, customWindowErrors, cutToWindow, listedSpan, resolveWindow, sliceLevels, withTypedDates, type IndexLevels, type WindowChoice } from '@/lib/window'
 
 describe('the dates of a selection', () => {
   const indices = [
@@ -76,6 +76,25 @@ describe('cutToWindow', () => {
       '2024-03-28',
       '2024-03-29',
     ])
+  })
+})
+
+describe('withTypedDates', () => {
+  const window: WindowChoice = { preset: 'Custom', start: '2024-01-02', end: '2024-01-31' }
+  const typed = { start: '2023-06-01', end: '2024-03-29' }
+
+  it('takes on typed dates that the history allows', () => {
+    const available = { start: '2023-01-02', end: '2024-03-29' }
+    expect(withTypedDates(window, typed, available)).toEqual({ preset: 'Custom', ...typed })
+  })
+
+  it('keeps its dates while the typed ones can’t be used', () => {
+    expect(withTypedDates(window, typed, { start: '2024-01-02', end: '2024-03-29' })).toBe(window)
+  })
+
+  it('leaves a preset alone', () => {
+    const preset: WindowChoice = { ...window, preset: '1Y' }
+    expect(withTypedDates(preset, typed, null)).toBe(preset)
   })
 })
 

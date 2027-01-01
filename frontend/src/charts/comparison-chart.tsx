@@ -3,14 +3,13 @@ import { useEffect, useRef } from 'react'
 
 import { addDifferencePane, DIFFERENCE_PANE, LEVELS_PANE, type DifferencePane } from '@/charts/difference-pane'
 import {
-  levelPriceFormat,
   lineOptions,
   setLevelScaleMode,
   showSingleAxis,
   themedChartOptions,
   toData,
 } from '@/charts/lightweight'
-import { StrategySeries } from '@/charts/strategy-series'
+import { StrategySeries, syncLevels } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import type { StrategyValues } from '@/lib/strategies'
@@ -106,10 +105,7 @@ export function ComparisonChart({
 
   useEffect(() => {
     const h = handles.current!
-    const priceFormat = levelPriceFormat([benchmark, ...strategies.map((s) => s.values)])
-    h.benchmark.applyOptions({ priceFormat })
-    h.benchmark.setData(toData(dates, benchmark))
-    h.levels.sync(dates, strategies, axisSide, priceFormat)
+    syncLevels(h.benchmark, h.levels, dates, benchmark, strategies, axisSide)
   }, [dates, benchmark, strategies, axisSide])
 
   useEffect(() => {
@@ -128,10 +124,13 @@ export function ComparisonChart({
     )
   }, [dates, strategies, axisSide, showDifference])
 
-  // Refit the time axis only when the Window changes, not on Rebase.
+  // Refit the time axis only when the days on show change: not on Rebase, nor when the same days are
+  // cut afresh, as they are when the list of Indices is reloaded.
+  const firstDate = dates[0]
+  const lastDate = dates.at(-1)
   useEffect(() => {
     handles.current!.chart.timeScale().fitContent()
-  }, [dates])
+  }, [firstDate, lastDate, dates.length])
 
   return <div ref={container} className="h-full w-full" />
 }

@@ -7,12 +7,16 @@ from threading import Lock
 import pandas as pd
 
 
+def quoted(names: Iterable[str]) -> str:
+    """Names as a message lists them."""
+    return ", ".join(f"“{n}”" for n in names)
+
+
 class NameTaken(ValueError):
     """An upload uses names that its Owner can't have."""
 
     def __init__(self, names: list[str]) -> None:
-        quoted = ", ".join(f"“{n}”" for n in names)
-        super().__init__(f"There is already an Index named {quoted}.")
+        super().__init__(f"There is already an Index named {quoted(names)}.")
 
 
 # Keep in step with nameKey in frontend/src/lib/upload-draft.ts.

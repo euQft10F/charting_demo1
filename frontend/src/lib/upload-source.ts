@@ -178,18 +178,20 @@ function readValues(
   return { values, problem, levelProblem: findLevelProblem(rows, index, values), remarks }
 }
 
+/** Follows the first of `count` bad cells, which is the one quoted. */
+const andMore = (count: number) => (count > 1 ? ` (and ${count - 1} more like it)` : '')
+
 /** Blocks on the first Level that is zero or negative. */
 function findLevelProblem(rows: ParsedTable['rows'], index: number, values: (number | null)[]): UploadMessage | null {
   const bad = values.flatMap((value, row) => (value !== null && value <= 0 ? [row] : []))
   if (!bad.length) return null
   const { cells, number } = rows[bad[0]]
-  const others = bad.length > 1 ? ` (and ${bad.length - 1} more like it)` : ''
-  return { text: `Levels must be above 0, but “${shorten(cells[index].trim())}” is not${others}.`, row: number }
+  const cell = shorten(cells[index].trim())
+  return { text: `Levels must be above 0, but “${cell}” is not${andMore(bad.length)}.`, row: number }
 }
 
 function describeText({ cell, row }: { cell: string; row: number }, count: number): UploadMessage {
-  const others = count > 1 ? ` (and ${count - 1} more like it)` : ''
-  return { text: `“${shorten(cell)}” is not a number${others}.`, row }
+  return { text: `“${shorten(cell)}” is not a number${andMore(count)}.`, row }
 }
 
 /** Levels are seldom as close to 0 as returns are. */

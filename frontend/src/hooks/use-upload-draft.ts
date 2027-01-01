@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { useUploadIndices } from '@/lib/queries'
 import {
@@ -29,14 +29,17 @@ export type UploadStatus = 'editing' | 'submitting' | 'submitted'
  * `takenNames` are those of the Indices there are now.
  */
 export function useUploadDraft(takenNames: string[]) {
-  const [draft, setDraft] = useState(() => createDraft(takenNames))
+  const [stored, setDraft] = useState(() => createDraft(takenNames))
   // The draft as last set, for files that finish reading after it has changed.
-  const latest = useRef(draft)
+  const latest = useRef(stored)
   const [fileErrors, setFileErrors] = useState<UploadMessage[]>([])
   const [pendingReads, setPendingReads] = useState(0)
   const submission = useUploadIndices()
   const status: UploadStatus = submission.isPending ? 'submitting' : submission.isSuccess ? 'submitted' : 'editing'
   const isReading = pendingReads > 0
+  // Names can be taken while the draft is open, so it is checked against those there are now. Not once
+  // submitting, when they become the draft's own.
+  const draft = status === 'editing' ? withTakenNames(stored, takenNames) : stored
 
   const update = (next: UploadDraft) => {
     latest.current = next
@@ -53,12 +56,6 @@ export function useUploadDraft(takenNames: string[]) {
     clearSubmitError()
     update(change(latest.current))
   }
-
-  // Names can be taken while the draft is open. Not rechecked after submitting, when they are the draft's own.
-  const recheckNames = useEffectEvent(() => update(withTakenNames(latest.current, takenNames)))
-  useEffect(() => {
-    if (status === 'editing') recheckNames()
-  }, [takenNames, status])
 
   /** Adds a source; gives why it was refused, or null. */
   const add = (input: SourceInput) => {

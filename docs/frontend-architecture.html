@@ -202,9 +202,11 @@ sequenceDiagram
   participant Ch as Chart
   U->>W: pick Benchmark / Strategy / Window preset / dates
   alt Custom Window dates that can't be used
+    W->>S: setSelection(next)
     W-->>U: message under the date, the Window stays as it was
   else usable
     W->>S: setSelection(next)
+    S->>S: withTypedDates (Custom Window)
     S->>S: resolveWindow(window, listedSpan) → {start,end}
     S->>Q: query key: names for Levels, names + dates for the rest
     alt key already cached
@@ -228,15 +230,17 @@ resolveWindow(choice, span)
   1W/1M/3M/1Y/5Y → span end minus Lookback
                     (clamped to span start;
                      month maths clamps Mar 31 → Feb 28)</pre>
-<pre><span class="c">// components/window-fields.tsx</span>
+<pre><span class="c">// Custom Window dates</span>
+selection.typed    <span class="c">// as entered</span>
+selection.window   <span class="c">// the last usable ones</span>
+
+withTypedDates(window, typed, available)
+  <span class="c">// on every change to the selection:</span>
+  <span class="c">// window takes typed on if usable</span>
+
 CustomWindowFields
-  draft = dates as typed      <span class="c">// local state</span>
-  errors = customWindowErrors(draft, available)
-  show the first error under each date
-  if no errors: onChange(draft) <span class="c">// charts follow</span>
-                              <span class="c">// else keep the last valid</span>
-  when available changes, apply a
-  draft that now fits</pre>
+  shows typed, and the first error
+  under each date</pre>
   </div>
 </section>
 
@@ -319,7 +323,7 @@ effect [axisSide, log, showDifference]  only change options
 effect [dates, benchmark, strategies, axisSide]
                        Level format, setData, levels.sync
 effects for the lower pane  label, Cumulative Differences
-effect [dates]          fit time axis <span class="c">// only on Window change</span></pre>
+effect [first, last, count] fit time axis <span class="c">// only when the days change</span></pre>
 <pre><span class="c">// charts/strategy-series.ts</span>
 StrategySeries.sync(dates, strategies, axisSide, priceFormat?)
   remove series of Strategies no longer selected

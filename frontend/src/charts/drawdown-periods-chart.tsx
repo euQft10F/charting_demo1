@@ -10,8 +10,8 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { levelPriceFormat, lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategySeries } from '@/charts/strategy-series'
+import { lineOptions, showSingleAxis, themedChartOptions } from '@/charts/lightweight'
+import { StrategySeries, syncLevels } from '@/charts/strategy-series'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -116,19 +116,19 @@ export function DrawdownPeriodsChart({
 
   useEffect(() => {
     const h = handles.current!
-    const priceFormat = levelPriceFormat([benchmark, ...strategies.map((s) => s.values)])
-    h.benchmark.applyOptions({ priceFormat })
-    h.benchmark.setData(toData(dates, benchmark))
-    h.strategies.sync(dates, strategies, axisSide, priceFormat)
+    syncLevels(h.benchmark, h.strategies, dates, benchmark, strategies, axisSide)
   }, [dates, benchmark, strategies, axisSide])
   useEffect(() => {
     handles.current!.bands.setPeriods(periods)
   }, [periods])
 
-  // Refit the time axis only when the Window changes, not on Rebase.
+  // Refit the time axis only when the days on show change: not on Rebase, nor when the same days are
+  // cut afresh, as they are when the list of Indices is reloaded.
+  const firstDate = dates[0]
+  const lastDate = dates.at(-1)
   useEffect(() => {
     handles.current!.chart.timeScale().fitContent()
-  }, [dates])
+  }, [firstDate, lastDate, dates.length])
 
   return <div ref={container} className="h-full w-full" />
 }

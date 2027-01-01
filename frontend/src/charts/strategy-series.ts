@@ -7,7 +7,7 @@ import type {
   SeriesPartialOptionsMap,
 } from 'lightweight-charts'
 
-import { toData } from '@/charts/lightweight'
+import { levelPriceFormat, toData } from '@/charts/lightweight'
 import type { AxisSide } from '@/lib/axis-side'
 import { strategyColor } from '@/lib/colors'
 import type { StrategyValues } from '@/lib/strategies'
@@ -70,4 +70,19 @@ export class StrategySeries<T extends ValueSeriesType> {
       series.setData(toData(dates, values) as SeriesDataItemTypeMap[T][])
     }
   }
+}
+
+/** Gives a chart of Levels its Benchmark's and Strategies' values, all printed the same way. */
+export function syncLevels(
+  benchmarkSeries: ISeriesApi<'Line'>,
+  strategySeries: StrategySeries<'Line'>,
+  dates: string[],
+  benchmark: number[],
+  strategies: StrategyValues[],
+  axisSide: AxisSide,
+) {
+  const priceFormat = levelPriceFormat([benchmark, ...strategies.map((s) => s.values)])
+  benchmarkSeries.applyOptions({ priceFormat })
+  benchmarkSeries.setData(toData(dates, benchmark))
+  strategySeries.sync(dates, strategies, axisSide, priceFormat)
 }

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react'
+import { useId } from 'react'
 
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -35,12 +35,15 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
   const names = indices.map((i) => i.name)
   const selected = selectedNames(value)
 
-  /** Chosen for the first time, a Custom Window starts as the whole of the selection's history. */
+  /**
+   * Chosen for the first time, a Custom Window starts as the whole of the selection's history. Choosing
+   * it again starts from the dates it last had.
+   */
   const choosePreset = (preset: WindowChoice['preset']) => {
-    if (preset !== 'Custom' || value.window.start) return onChange({ ...value, window: { ...value.window, preset } })
+    let { start, end } = value.window
     // In date order even when the selected Indices have no Shared Days.
-    const [start, end] = Object.values(listedSpan(indices, selected)).sort()
-    onChange({ ...value, window: { preset, start, end } })
+    if (preset === 'Custom' && !start) [start, end] = Object.values(listedSpan(indices, selected)).sort()
+    onChange({ ...value, window: { preset, start, end }, typed: { start, end } })
   }
   return (
     <div className="flex flex-wrap items-start gap-3">
@@ -78,9 +81,9 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
       />
       {value.window.preset === 'Custom' && (
         <CustomWindowFields
-          value={value.window}
+          value={value.typed}
           available={availableRange(indices, selected)}
-          onChange={(dates) => onChange({ ...value, window: { preset: 'Custom', ...dates } })}
+          onChange={(typed) => onChange({ ...value, typed })}
         />
       )}
     </div>
@@ -88,28 +91,17 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
 }
 
 interface CustomWindowFieldsProps {
+  /** The dates as typed. */
   value: DateRange
   /** The history of the selected Indices; null when it is empty. */
   available: DateRange | null
-  /** Called only with dates that can be used. */
-  onChange: (dates: DateRange) => void
+  onChange: (typed: DateRange) => void
 }
 
-/**
- * The From and To dates of a Custom Window. Holds the dates as typed and shows why they can't be used;
- * the chart keeps the last valid Custom Window until they can, be it after typing or after the
- * selection, and with it the available history, has changed.
- */
+/** The From and To dates of a Custom Window, and why they can't be used. */
 function CustomWindowFields({ value, available, onChange }: CustomWindowFieldsProps) {
   const id = useId()
-  const [draft, setDraft] = useState<DateRange>({ start: value.start, end: value.end })
-  const errors = customWindowErrors(draft, available)
-
-  const applyIfUsable = useEffectEvent(() => {
-    const isNew = draft.start !== value.start || draft.end !== value.end
-    if (isNew && Object.keys(errors).length === 0) onChange(draft)
-  })
-  useEffect(() => applyIfUsable(), [available?.start, available?.end])
+  const errors = customWindowErrors(value, available)
   return (['start', 'end'] as const).map((bound) => (
     <Field key={bound} className="w-40" data-invalid={!!errors[bound]}>
       <FieldLabel htmlFor={`${id}-${bound}`}>{bound === 'start' ? 'From' : 'To'}</FieldLabel>
@@ -117,12 +109,8 @@ function CustomWindowFields({ value, available, onChange }: CustomWindowFieldsPr
         id={`${id}-${bound}`}
         type="date"
         aria-invalid={!!errors[bound]}
-        value={draft[bound]}
-        onChange={(e) => {
-          const next = { ...draft, [bound]: e.target.value }
-          setDraft(next)
-          if (Object.keys(customWindowErrors(next, available)).length === 0) onChange(next)
-        }}
+        value={value[bound]}
+        onChange={(e) => onChange({ ...value, [bound]: e.target.value })}
       />
       <FieldError errors={[errors[bound] ? { message: errors[bound] } : undefined]} />
     </Field>

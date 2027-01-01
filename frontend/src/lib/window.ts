@@ -124,3 +124,9 @@ export function customWindowErrors(range: DateRange, available: DateRange | null
   if (available && range.end > available.end) errors.end ??= `History ends ${available.end}`
   return errors
 }
+
+/** The Window with a Custom Window's `typed` dates taken on if they can be used; otherwise as it was. */
+export function withTypedDates(window: WindowChoice, typed: DateRange, available: DateRange | null): WindowChoice {
+  const isUsable = window.preset === 'Custom' && Object.keys(customWindowErrors(typed, available)).length === 0
+  return isUsable ? { ...window, start: typed.start, end: typed.end } : window
+}

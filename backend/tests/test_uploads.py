@@ -47,9 +47,13 @@ def test_uploads_can_be_charted_alone_and_with_built_in_indices(client: TestClie
         selection = {"benchmark": benchmark, "strategy": strategy, **WEEK}
         levels = client.get("/api/levels", params={"names": [benchmark, strategy]})
         assert levels.json()["dates"] == DATES
-        for path in ("drawdowns", "drawdown-periods", "drawdown-performance"):
+        for path in (
+            "drawdowns",
+            "drawdown-periods",
+            "drawdown-performance",
+            "performance-buckets",
+        ):
             assert client.get(f"/api/{path}", params=selection).status_code == 200
-        assert client.get("/api/performance-buckets", params=selection).status_code == 200
     body = client.get(
         "/api/drawdown-performance",
         params={"benchmark": "Fund", "strategy": "Index A", **WEEK},

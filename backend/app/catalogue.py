@@ -12,7 +12,7 @@ class UnknownIndex(LookupError):
         super().__init__(f"Unknown Index: {', '.join(names)}")
 
 
-def _entry(name: str, levels: pd.Series, uploaded: bool) -> IndexInfo:
+def entry(name: str, levels: pd.Series, uploaded: bool) -> IndexInfo:
     """`levels` holds the days the Index has a Level, in date order."""
     return IndexInfo(
         name=name,
@@ -32,10 +32,10 @@ class Catalogue:
     def entries(self) -> list[IndexInfo]:
         """Every Index that can be charted, with its own dates."""
         built_in = [
-            _entry(str(name), levels.dropna(), uploaded=False)
+            entry(str(name), levels.dropna(), uploaded=False)
             for name, levels in self._built_in.items()
         ]
-        uploaded = [_entry(n, levels, uploaded=True) for n, levels in self._uploads.items()]
+        uploaded = [entry(n, levels, uploaded=True) for n, levels in self._uploads.items()]
         return built_in + uploaded
 
     def levels(self, names: list[str]) -> pd.DataFrame:

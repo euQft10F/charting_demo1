@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, field_validator, model_validator
 
-from app.uploads import name_key
+from app.uploads import name_key, quoted
 
 # Why there is nothing, or nothing worth drawing, to show: the selected Indices have no Shared Days,
 # or the Window holds fewer than two of them. None otherwise.
@@ -81,8 +81,7 @@ class UploadRequest(BaseModel):
         # One spelling of each repeated name, the last.
         repeated = {name_key(i.name): i.name for i in indices if counts[name_key(i.name)] > 1}
         if repeated:
-            names = ", ".join(f"“{n}”" for n in repeated.values())
-            raise ValueError(f"Names are used more than once: {names}.")
+            raise ValueError(f"Names are used more than once: {quoted(repeated.values())}.")
         return indices
 
 
