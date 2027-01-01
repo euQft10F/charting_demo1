@@ -35,7 +35,7 @@ export function SubmitFooter({ draft, status, isReading, submitError, onLoadSamp
       <div id={reasonsId} className="min-w-0 flex-1 basis-64 text-sm">
         <UploadMessages
           tone="error"
-          messages={submitError ? [{ text: `Could not submit: ${submitError}` }] : []}
+          messages={submitError === null ? [] : [{ text: `Could not submit: ${submitError}` }]}
         />
         {isReading ? (
           <p className="text-muted-foreground">Reading files…</p>
@@ -49,7 +49,11 @@ export function SubmitFooter({ draft, status, isReading, submitError, onLoadSamp
             <UploadMessages tone="error" messages={draft.errors} />
             <ul className="flex flex-col gap-0.5 text-destructive">
               {placed.map(({ where, message }, i) => (
-                <li key={i}>
+                <li
+                  // Two columns can have the same name and problem.
+                  // oxlint-disable-next-line react/no-array-index-key
+                  key={i} // react-doctor-disable-line react-doctor/no-array-index-as-key
+                >
                   {where}: <MessageText message={{ ...message, column: undefined }} />
                 </li>
               ))}

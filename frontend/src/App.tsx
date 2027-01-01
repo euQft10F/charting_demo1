@@ -11,7 +11,7 @@ import { DEFAULT_AXIS_SIDE, type AxisSide } from '@/lib/axis-side'
 import { useIndices } from '@/lib/queries'
 import type { UploadRoles } from '@/lib/window-selection'
 
-export default function App() {
+export function App() {
   const indices = useIndices()
   // One Axis Side for every chart; not persisted, so it resets on reload.
   const [axisSide, setAxisSide] = useState<AxisSide>(DEFAULT_AXIS_SIDE)

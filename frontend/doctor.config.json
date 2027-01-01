@@ -1,0 +1,17 @@
+{
+  "$schema": "https://react.doctor/schema/config.json",
+  "blocking": "warning",
+  "noScore": true,
+  "share": false,
+  "supplyChain": {
+    "enabled": false
+  },
+  "ignore": {
+    "files": [
+      "src/components/ui/**"
+    ]
+  },
+  "categories": {
+    "Security": "off"
+  }
+}

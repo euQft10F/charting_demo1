@@ -16,13 +16,19 @@ interface UploadMessagesProps {
 }
 
 /** Problems or remarks, each with its row and column where it has one. */
-export function UploadMessages({ tone, messages, isAnnounced = tone === 'error' }: UploadMessagesProps) {
+export function UploadMessages({ tone, messages, isAnnounced }: UploadMessagesProps) {
   if (messages.length === 0) return null
+  // Not a default parameter: the React Compiler can't compile one that reads another parameter.
+  const isAlert = isAnnounced ?? tone === 'error'
   return (
-    <div role={isAnnounced ? 'alert' : undefined} className={cn('text-sm', TONES[tone])}>
+    <div role={isAlert ? 'alert' : undefined} className={cn('text-sm', TONES[tone])}>
       <ul className="flex flex-col gap-0.5">
         {messages.map((message, i) => (
-          <li key={i}>
+          <li
+            // The same message can come twice, such as for a file added twice.
+            // oxlint-disable-next-line react/no-array-index-key
+            key={i} // react-doctor-disable-line react-doctor/no-array-index-as-key
+          >
             {tone === 'warning' && <span className="font-medium">Warning: </span>}
             <MessageText message={message} />
           </li>

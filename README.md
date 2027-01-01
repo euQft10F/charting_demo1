@@ -52,7 +52,7 @@ Frontend:
 
 ```sh
 cd frontend
-npm run typecheck
-npm run lint
-npm test
+npm run check   # typecheck, lint, doctor and test, stopping at the first failure
 ```
+
+`npm run lint` runs [oxlint](https://oxc.rs/docs/guide/usage/linter) with type-aware rules (`frontend/.oxlintrc.json`), and `npm run doctor` runs [react-doctor](https://react.doctor) (`frontend/doctor.config.json`). Warnings fail both. Security rules are turned off in both. react-doctor's telemetry, online score and dependency scan are turned off, as each sends data to an outside service. Neither checks the shadcn-generated `src/components/ui/`.

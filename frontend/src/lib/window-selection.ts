@@ -24,7 +24,7 @@ import {
 
 const DEFAULT_BENCHMARK = 'Alpha Equity'
 const DEFAULT_STRATEGY = 'Gamma Momentum'
-const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array(MAX_STRATEGIES).fill(null), DEFAULT_STRATEGY)
+const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array.from({ length: MAX_STRATEGIES }, () => null), DEFAULT_STRATEGY)
 
 /** What a chart card's controls choose: a Benchmark (empty for None), its Strategies and the Window. */
 export interface WindowSelection extends IndexSelection {
@@ -46,9 +46,10 @@ export function applyUpload(selection: WindowSelection, upload: UploadRoles): Wi
   const chosen = benchmark ?? selection.benchmark
   const strategies = upload.filter((i) => i.role === 'strategy' && i.name !== chosen).map((i) => i.name)
   let roles: IndexSelection = selection
-  if (strategies.length) {
+  if (strategies.length > 0) {
     // One already selected stays in its slot, and so keeps its colour.
-    const kept = selection.strategies.map((s) => (s !== null && strategies.includes(s) ? s : null))
+    const uploaded = new Set(strategies)
+    const kept = selection.strategies.map((s) => (s !== null && uploaded.has(s) ? s : null))
     roles = { benchmark: chosen, strategies: strategies.reduce(addStrategy, kept) }
   } else if (benchmark !== undefined) {
     // Refused when it would leave a selection with no Benchmark without a Strategy.
@@ -76,7 +77,7 @@ function withUsableDates(selection: WindowSelection, indices: IndexDates[]): Win
 export function repairSelection(selection: WindowSelection, indices: IndexDates[]): WindowSelection {
   const listed = new Set(indices.map((i) => i.name))
   // Neither a free slot nor "" for no Benchmark is a missing Index.
-  const isMissing = (name: string | null) => !!name && !listed.has(name)
+  const isMissing = (name: string | null) => name !== null && name !== '' && !listed.has(name)
   if (!isMissing(selection.benchmark) && !selection.strategies.some(isMissing)) return selection
 
   const benchmark = isMissing(selection.benchmark) ? DEFAULT_BENCHMARK : selection.benchmark

@@ -85,7 +85,7 @@ export class UnknownIndexError extends Error {}
 /** `fetch`, saying in words when there is no answer at all; a cancelled request stays cancelled. */
 function request(path: string, init: RequestInit): Promise<Response> {
   return fetch(path, init).catch((error: unknown) => {
-    if (init.signal?.aborted) throw error
+    if (init.signal?.aborted === true) throw error
     throw new Error(UNREACHABLE)
   })
 }
@@ -93,7 +93,7 @@ function request(path: string, init: RequestInit): Promise<Response> {
 /** The response, or an error saying why the backend refused. */
 async function accepted(res: Response): Promise<Response> {
   if (res.ok) return res
-  const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
+  const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => null)
   // The backend answers 404 only for a name that it can't chart, or can't delete.
   if (typeof detail === 'string') throw new (res.status === 404 ? UnknownIndexError : Error)(detail)
   // A proxy in front of the backend, such as the dev server's, answers for it when it is down.

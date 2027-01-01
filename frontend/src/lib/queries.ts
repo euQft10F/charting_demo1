@@ -43,10 +43,11 @@ function chartKey<T extends unknown[]>(kind: string, names: string[], indices: I
 function previousUnlessReplaced(indices: IndexInfo[]) {
   return <T>(previous: T | undefined, query?: { queryKey: QueryKey }) => {
     if (!query) return previous
+    // Only chart queries use this, and `chartKey` makes all their keys.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const [, names, revisions] = query.queryKey as ReturnType<typeof chartKey>
-    const replaced = indices.some(
-      ({ name, revision }) => names.includes(name) && revisions[names.indexOf(name)] !== revision,
-    )
+    const asked = new Map(names.map((name, i) => [name, revisions[i]]))
+    const replaced = indices.some(({ name, revision }) => asked.has(name) && asked.get(name) !== revision)
     return replaced ? undefined : previous
   }
 }

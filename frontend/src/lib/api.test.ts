@@ -6,8 +6,13 @@ import { fetchIndices, uploadIndices } from '@/lib/api'
 function pendingFetch(_path: string, init?: RequestInit): Promise<Response> {
   return new Promise((_resolve, reject) => {
     const signal = init?.signal
-    if (!signal) return reject(new Error('fetch was given no signal'))
-    signal.addEventListener('abort', () => reject(signal.reason))
+    if (!signal) {
+      reject(new Error('fetch was given no signal'))
+      return
+    }
+    signal.addEventListener('abort', () => {
+      reject(signal.reason as Error)
+    })
   })
 }
 
@@ -32,6 +37,8 @@ it('says in words that a connection is lost while loading, too', async () => {
   await expect(fetchIndices(new AbortController().signal)).rejects.toThrow('Could not reach the backend.')
 })
 
+const respond = (status: number, body: string) => () => Promise.resolve(new Response(body, { status }))
+
 describe('uploadIndices', () => {
   const fund = {
     name: 'Fund',
@@ -41,11 +48,10 @@ describe('uploadIndices', () => {
       { date: '2024-01-03', value: 101 },
     ],
   }
-  const respond = (status: number, body: string) => () => Promise.resolve(new Response(body, { status }))
 
   it('sends each Index’s name, dates and values, without its role', async () => {
     const entry = { name: 'Fund', start: '2024-01-02', end: '2024-01-03', uploaded: true, revision: 'r1' }
-    const fetch = vi.fn(respond(201, JSON.stringify({ indices: [entry] })))
+    const fetch = vi.fn<ReturnType<typeof respond>>(respond(201, JSON.stringify({ indices: [entry] })))
     vi.stubGlobal('fetch', fetch)
 
     await expect(uploadIndices([fund])).resolves.toEqual({ indices: [entry] })

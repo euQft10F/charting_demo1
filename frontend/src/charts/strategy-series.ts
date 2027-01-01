@@ -2,7 +2,6 @@ import type {
   IChartApi,
   ISeriesApi,
   PriceFormat,
-  SeriesDataItemTypeMap,
   SeriesDefinition,
   SeriesPartialOptionsMap,
 } from 'lightweight-charts'
@@ -67,7 +66,7 @@ export class StrategySeries<T extends ValueSeriesType> {
         priceScaleId: axisSide,
         ...(priceFormat && { priceFormat }),
       })
-      series.setData(toData(dates, values) as SeriesDataItemTypeMap[T][])
+      series.setData(toData(dates, values))
     }
   }
 }

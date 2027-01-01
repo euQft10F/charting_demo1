@@ -1,5 +1,6 @@
 import type { IndexInfo } from '@/lib/api'
 import { countOf } from '@/lib/format'
+import { required } from '@/lib/required'
 import { MAX_STRATEGIES } from '@/lib/strategies'
 import type { DateOrder } from '@/lib/upload-cells'
 import { readSource, withDates, type ReadColumn, type ReadSource } from '@/lib/upload-source'
@@ -109,6 +110,7 @@ export type AddSourceResult = { ok: true; draft: UploadDraft } | { ok: false; er
 const NO_TABLE = 'No table found: it needs a column of dates, at least one column of values and a row of data.'
 
 /** The draft's sources, which `readSource` made, with their hidden details. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const sourcesOf = (draft: UploadDraft) => draft.sources as ReadSource[]
 
 const columnsOf = (sources: ReadSource[]) => sources.flatMap((source) => source.columns)
@@ -133,12 +135,12 @@ function sharedDates(columns: UploadColumn[]): string[] {
 }
 
 const list = (names: string[]) =>
-  names.length > 3 ? `${names.length} columns` : names.join(', ').replace(/, ([^,]*)$/, ' and $1')
+  names.length > 3 ? `${names.length} columns` : names.join(', ').replace(/, ([^,]*)$/u, ' and $1')
 
 /** Explains the columns that started excluded because the Strategies were full. */
 function limitNotes(columns: ReadColumn[]): UploadMessage[] {
   const names = columns.filter((c) => c.exclusion === 'strategy-limit').map((c) => c.name)
-  return names.length ? [{ text: `Excluded ${list(names)}: there can be at most ${MAX_STRATEGIES} Strategies.` }] : []
+  return names.length > 0 ? [{ text: `Excluded ${list(names)}: there can be at most ${MAX_STRATEGIES} Strategies.` }] : []
 }
 
 /** Warns of the columns that started excluded because their values can't be used. */
@@ -155,6 +157,14 @@ const isBenchmark = (column: UploadColumn) => column.role === 'benchmark'
 /** Names that differ only in case or surrounding spaces count as the same (keep in step with backend/app/uploads.py). */
 const nameKey = (name: string) => name.trim().toLowerCase()
 
+/** Why a column is too long to upload, or null. */
+const lengthProblem = ({ levels }: ReadColumn): UploadMessage | null => {
+  if (levels.length <= MAX_LEVELS) return null
+  const count = countOf(levels.length, 'Level', 'Levels')
+  const max = MAX_LEVELS.toLocaleString('en')
+  return { text: `${count}, but an Index can have at most ${max}: shorten the series or exclude the column.` }
+}
+
 /** The sources with their messages, given their names and roles. */
 function checkSources(sources: ReadSource[], existing: ExistingIndex[]): ReadSource[] {
   const taken = new Set(existing.map((i) => nameKey(i.name)))
@@ -165,22 +175,16 @@ function checkSources(sources: ReadSource[], existing: ExistingIndex[]): ReadSou
   }
   const nameProblem = (name: string): string | null => {
     const key = nameKey(name)
-    if (!key) return 'Enter a name.'
+    if (key === '') return 'Enter a name.'
     if (taken.has(key)) return 'There is already an Index with this name: choose another.'
     return (uses.get(key) ?? 0) > 1 ? 'Another column has the same name.' : null
-  }
-  const lengthProblem = ({ levels }: ReadColumn): UploadMessage | null => {
-    if (levels.length <= MAX_LEVELS) return null
-    const count = countOf(levels.length, 'Level', 'Levels')
-    const max = MAX_LEVELS.toLocaleString('en')
-    return { text: `${count}, but an Index can have at most ${max}: shorten the series or exclude the column.` }
   }
   const checkColumn = (column: ReadColumn): ReadColumn => {
     if (!isIncluded(column)) return { ...column, errors: [], warnings: [] }
     const name = column.name.trim()
     const place = (message: UploadMessage) => (name ? { ...message, column: name } : message)
     const problem = nameProblem(name)
-    const ofName = problem ? { text: problem } : null
+    const ofName = problem === null ? null : { text: problem }
     const errors = [ofName, column.problem, column.levelProblem, lengthProblem(column)].filter((m) => m !== null)
     return { ...column, errors: errors.map(place), warnings: column.remarks.map(place) }
   }
@@ -199,20 +203,20 @@ function checkSources(sources: ReadSource[], existing: ExistingIndex[]): ReadSou
 /** Checks the included columns against each other's dates. */
 function compareDates(sources: ReadSource[]): Pick<UploadDraft, 'dateErrors' | 'warnings' | 'overlap'> {
   const included = columnsOf(sources).filter(isIncluded)
-  if (!included.length) {
-    const dateErrors = sources.length ? [{ text: 'Include at least one column.' }] : []
+  if (included.length === 0) {
+    const dateErrors = sources.length > 0 ? [{ text: 'Include at least one column.' }] : []
     return { dateErrors, warnings: [], overlap: null }
   }
   const dates = sharedDates(included)
-  if (!dates.length) {
+  if (dates.length === 0) {
     // A column without Levels says so itself.
     const areAllFilled = included.every((c) => c.levels.length > 0)
     const dateErrors = areAllFilled ? [{ text: 'The included columns share no dates, so they can’t be compared.' }] : []
     return { dateErrors, warnings: [], overlap: null }
   }
-  const overlap = { start: dates[0], end: dates[dates.length - 1] }
+  const overlap = { start: dates[0], end: required(dates.at(-1)) }
   const isPartial = included.some(({ levels }) => {
-    return levels[0].date < overlap.start || levels[levels.length - 1].date > overlap.end
+    return levels[0].date < overlap.start || required(levels.at(-1)).date > overlap.end
   })
   const warnings = isPartial ? [{ text: 'The included columns only partly overlap in time.' }] : []
   return { dateErrors: [], warnings, overlap }
@@ -254,7 +258,7 @@ function assignRoles(columns: ReadColumn[], earlier: ReadColumn[]): ReadColumn[]
   return columns.map((column) => {
     const exclude = (exclusion: ReadColumn['exclusion']): ReadColumn => ({ ...column, role: 'excluded', exclusion })
     if (column.problem) return exclude('problem')
-    if (!hasBenchmark && /benchmark|bmk/i.test(column.name)) {
+    if (!hasBenchmark && /benchmark|bmk/iu.test(column.name)) {
       hasBenchmark = true
       return { ...column, role: 'benchmark' }
     }

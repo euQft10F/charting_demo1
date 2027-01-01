@@ -13,6 +13,7 @@ import { StrategySeries, syncLevels } from '@/charts/strategy-series'
 import { useFitOnNewDays } from '@/charts/use-fit-on-new-days'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
+import { required } from '@/lib/required'
 import type { StrategyValues } from '@/lib/strategies'
 
 interface ChartHandles {
@@ -64,7 +65,7 @@ export function ComparisonChart({
   const handles = useRef<ChartHandles>(null)
 
   useEffect(() => {
-    const chart = createChart(container.current!, themedChartOptions())
+    const chart = createChart(required(container.current), themedChartOptions())
     chart.applyOptions({ layout: { panes: { separatorColor: CHART_THEME.grid } } })
     // The Benchmark's line is added first, so the Strategies' draw on top of it.
     handles.current = {
@@ -83,7 +84,7 @@ export function ComparisonChart({
   // takes the whole height. This and the effects below run after the ones above, so the handles (and
   // the lower pane, while shown) always exist.
   useEffect(() => {
-    const h = handles.current!
+    const h = required(handles.current)
     if (!showDifference) return
     const difference = addDifferencePane(h.chart)
     h.difference = difference
@@ -98,27 +99,27 @@ export function ComparisonChart({
   // Axis Side and log/linear only change options, so the zoom and Window are left alone. These are also
   // set again when the lower pane is added, which otherwise starts on the Levels' log scale.
   useEffect(() => {
-    const h = handles.current!
+    const h = required(handles.current)
     showSingleAxis(h.chart, axisSide, h.benchmark, LEVELS_PANE)
     if (h.difference) showSingleAxis(h.chart, axisSide, h.difference.benchmark, DIFFERENCE_PANE)
     setLevelScaleMode(h.chart, axisSide, logScale, LEVELS_PANE)
   }, [axisSide, logScale, showDifference])
 
   useEffect(() => {
-    const h = handles.current!
+    const h = required(handles.current)
     syncLevels(h.benchmark, h.levels, dates, benchmark, strategies, axisSide)
   }, [dates, benchmark, strategies, axisSide])
 
   useEffect(() => {
-    handles.current!.difference?.label.applyOptions({
+    required(handles.current).difference?.label.applyOptions({
       lines: [{ text: `Cumulative Difference vs ${reference} (%)`, color: CHART_THEME.text, fontSize: 12 }],
     })
   }, [reference, showDifference])
   useEffect(() => {
-    handles.current!.difference?.benchmark.setData(benchmarkDifference ? toData(dates, benchmarkDifference) : [])
+    required(handles.current).difference?.benchmark.setData(benchmarkDifference ? toData(dates, benchmarkDifference) : [])
   }, [dates, benchmarkDifference, showDifference])
   useEffect(() => {
-    handles.current!.difference?.strategies.sync(
+    required(handles.current).difference?.strategies.sync(
       dates,
       strategies.flatMap((s) => (s.difference ? [{ ...s, values: s.difference }] : [])),
       axisSide,

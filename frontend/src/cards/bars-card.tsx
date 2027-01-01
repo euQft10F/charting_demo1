@@ -31,7 +31,8 @@ export function BarsCard({
   axisSide,
 }: BarsCardProps) {
   const { data } = query
-  const [benchmark, ...returns] = data?.series ?? []
+  const benchmark = data?.series.at(0)
+  const returns = data?.series.slice(1) ?? []
   const bars = withSlots(strategies, returns)
 
   return (

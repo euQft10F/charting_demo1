@@ -23,11 +23,11 @@ function fakeChart() {
         setData: (d: unknown[]) => {
           line.data = d
         },
-        _line: line,
+        line,
       }
     },
-    removeSeries: (series: { _line: (typeof lines)[number] }) => {
-      series._line.removed = true
+    removeSeries: (series: { line: (typeof lines)[number] }) => {
+      series.line.removed = true
     },
   }
   return { chart: chart as unknown as IChartApi, lines, live: () => lines.filter((l) => !l.removed) }

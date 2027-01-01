@@ -64,8 +64,9 @@ export interface IndexDates extends DateRange {
  * none listed, every Index does.
  */
 export function listedSpan(indices: IndexDates[], names: string[]): DateRange {
-  const named = indices.filter((i) => names.includes(i.name))
-  const counted = named.length ? named : indices
+  const wanted = new Set(names)
+  const named = indices.filter((i) => wanted.has(i.name))
+  const counted = named.length > 0 ? named : indices
   return {
     start: counted.map((i) => i.start).reduce((latest, date) => (date > latest ? date : latest)),
     end: counted.map((i) => i.end).reduce((earliest, date) => (date < earliest ? date : earliest)),

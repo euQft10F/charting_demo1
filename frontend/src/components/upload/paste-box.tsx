@@ -27,7 +27,7 @@ export function PasteBox({ onAdd }: PasteBoxProps) {
 
   const change = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const { value } = e.target
-    if ((e.nativeEvent as InputEvent).inputType === 'insertFromPaste') {
+    if ('inputType' in e.nativeEvent && e.nativeEvent.inputType === 'insertFromPaste') {
       read(value)
     } else {
       setText(value)

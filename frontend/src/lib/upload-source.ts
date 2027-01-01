@@ -130,7 +130,7 @@ const PASTED = 'Pasted series'
 const isNumber = (cell: string) => (['.', ','] as const).some((mark) => typeof readNumber(cell, mark) === 'number')
 
 /** Whether a header cell is no name: blank, a bare number however written, or pandas' `Unnamed: N`. */
-const isMissingName = (cell: string) => /^(Unnamed: \d+)?$/i.test(cell) || isNumber(cell)
+const isMissingName = (cell: string) => /^(Unnamed: \d+)?$/iu.test(cell) || isNumber(cell)
 
 /** Names for the value columns. Those without one share `base`, numbered if there are several. */
 function nameColumns(
@@ -156,25 +156,29 @@ function readValues(
   index: number,
   mark: DecimalMark,
 ): Pick<ReadColumn, 'values' | 'problem' | 'levelProblem' | 'remarks'> {
-  let firstText: { cell: string; row: number } | null = null
-  let textCount = 0
+  const texts: { cell: string; row: number }[] = []
   const values = rows.map(({ cells, number }) => {
     const cell = cells[index] ?? ''
     const value = readNumber(cell, mark)
     if (value !== undefined) return value
-    textCount++
-    firstText ??= { cell: cell.trim(), row: number }
+    texts.push({ cell: cell.trim(), row: number })
     return null
   })
   const present = values.filter((v) => v !== null)
-  const missingCount = values.length - present.length - textCount
+  const missingCount = values.length - present.length - texts.length
 
   const remarks: UploadMessage[] = []
   if (missingCount) remarks.push({ text: `${countOf(missingCount, 'missing value', 'missing values')}.` })
   if (looksLikeReturns(present)) {
     remarks.push({ text: 'This looks like returns, not Levels. Returns are not converted.' })
   }
-  const problem = firstText ? describeText(firstText, textCount) : present.length ? null : { text: 'No values.' }
+  const firstText = texts.at(0)
+  let problem: UploadMessage | null = null
+  if (firstText) {
+    problem = describeText(firstText, texts.length)
+  } else if (present.length === 0) {
+    problem = { text: 'No values.' }
+  }
   return { values, problem, levelProblem: findLevelProblem(rows, index, values), remarks }
 }
 
@@ -184,7 +188,7 @@ const andMore = (count: number) => (count > 1 ? ` (and ${count - 1} more like it
 /** Blocks on the first Level that is zero or negative. */
 function findLevelProblem(rows: ParsedTable['rows'], index: number, values: (number | null)[]): UploadMessage | null {
   const bad = values.flatMap((value, row) => (value !== null && value <= 0 ? [row] : []))
-  if (!bad.length) return null
+  if (bad.length === 0) return null
   const { cells, number } = rows[bad[0]]
   const cell = shorten(cells[index].trim())
   return { text: `Levels must be above 0, but “${cell}” is not${andMore(bad.length)}.`, row: number }
@@ -229,13 +233,15 @@ export function readSource(input: SourceInput, size: number, earlier: UploadSour
   )
   const isFile = input.kind === 'file'
   const names = isFile
-    ? nameColumns(table, input.name.replace(/(.)\.[^.]+$/, '$1'), [])
+    ? nameColumns(table, input.name.replace(/(.)\.[^.]+$/u, '$1'), [])
     : nameColumns(
         table,
         PASTED,
         earlier.flatMap((s) => s.columns.map((c) => c.name)),
       )
   const id = newId()
+  // Builds each column once; nothing is copied over and over.
+  // oxlint-disable-next-line oxc/no-map-spread
   const columns = valueColumns.map((index, i): ReadColumn => ({
     id: newId(),
     ...names[i],
