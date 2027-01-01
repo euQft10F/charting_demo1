@@ -69,7 +69,7 @@
   <p>React 19 · TypeScript · Vite · TanStack Query · zod · shadcn/ui · Lightweight Charts + ECharts — <code>frontend/src/</code></p>
   <nav>
     <a href="#big-picture">Big picture</a><a href="#layers">Layers</a><a href="#tree">Component tree</a>
-    <a href="#where">Where maths happens</a><a href="#flow">Data flow</a><a href="#loading">Loading behaviour</a><a href="#upload">Uploading</a>
+    <a href="#where">Where maths happens</a><a href="#flow">Data flow</a><a href="#loading">Loading behaviour</a><a href="#upload">Uploading and deleting</a>
     <a href="#slots">Colour slots</a><a href="#charts">Chart lifecycle</a><a href="#approaches">Approaches</a>
     <a href="backend-architecture.html">→ Backend report</a>
   </nav>
@@ -79,11 +79,12 @@
 
 <section id="big-picture">
   <h2><small>1</small>The big picture</h2>
-  <p class="lede">One page: five independent chart cards and an uploader. Each chart card owns its own Benchmark / Strategies / Window selection; only the Axis Side is shared. Server state lives in TanStack Query; the only thing ever reloaded is the list of Indices, after an upload.</p>
+  <p class="lede">One page: five independent chart cards and an uploader. Each chart card owns its own Benchmark / Strategies / Window selection; only the Axis Side is shared. Server state lives in TanStack Query; the list of Indices is reloaded after an upload or a deletion, and when a chart finds an Index unknown. Data of built-in Indices is never fetched twice while it is cached.</p>
   <pre class="mermaid">
 flowchart TB
-  App["App.tsx<br/>useIndices() · axisSide state"] --> C1["Comparison"] & C2["Drawdown"] & C3["Drawdown Periods"] & C4["Performance Buckets"] & C5["Drawdown Performance"]
+  App["App.tsx<br/>useIndices() · axisSide, shownUpload state"] --> C1["Comparison"] & C2["Drawdown"] & C3["Drawdown Periods"] & C4["Performance Buckets"] & C5["Drawdown Performance"]
   App --> U["Uploader"]
+  U -.->|"Show in charts"| App
   U --> Q
   C1 & C2 & C3 & C4 & C5 --> Q["lib/queries.ts<br/>TanStack Query hooks"]
   Q --> A["lib/api.ts<br/>fetch + zod parse"]
@@ -102,7 +103,7 @@ flowchart TB
   <p class="lede">Dependencies point downward: cards compose everything; <code>lib/</code> holds pure, tested logic and the data hooks; <code>charts/</code> wraps the imperative chart libraries.</p>
   <div class="two">
 <pre>src/
-├── <span class="k">App.tsx</span>          <span class="c"># list of Indices, shared Axis Side, the cards</span>
+├── <span class="k">App.tsx</span>          <span class="c"># Indices, Axis Side, upload to show, the cards</span>
 ├── <span class="k">cards/</span>           <span class="c"># one per chart, and the uploader</span>
 │   ├── bars-card.tsx   <span class="c"># shared shell for both bar charts</span>
 │   ├── empty-reason.ts <span class="c"># why a chart has nothing to draw</span>
@@ -118,8 +119,8 @@ flowchart TB
 ├── <span class="k">hooks/</span>           <span class="c"># use-upload-draft, use-file-drop</span>
 └── <span class="k">lib/</span>
     ├── api.ts          <span class="c"># fetchers + zod schemas (mirror Pydantic)</span>
-    ├── queries.ts      <span class="c"># TanStack Query hooks</span>
-    ├── window-selection.ts <span class="c"># useWindowSelection: a card's selection state</span>
+    ├── queries.ts      <span class="c"># query client, hooks, cache upkeep</span>
+    ├── window-selection.ts <span class="c"># a card's selection; uploads shown, losses repaired</span>
     ├── window.ts       <span class="c"># a selection's dates, presets, slicing Levels</span>
     ├── strategies.ts   <span class="c"># colour slots</span>
     ├── comparison.ts   <span class="c"># Rebase, Cumulative Difference</span>
@@ -141,8 +142,10 @@ flowchart TB
   <div class="two">
 <pre>&lt;App&gt;                               <span class="c">useIndices() → each Index's name and dates</span>
   axisSide: 'left' | 'right'
-  &lt;ComparisonCard indices axisSide onAxisSideChange&gt;
-    useWindowSelection(indices)     <span class="c">→ selection, setSelection, benchmark, strategies</span>
+  shownUpload                       <span class="c">the upload last asked to be shown</span>
+  &lt;ComparisonCard indices axisSide shownUpload onAxisSideChange&gt;
+    useWindowSelection(indices, shownUpload)
+                                    <span class="c">→ selection, setSelection, benchmark, strategies</span>
     useState: rebased, logScale, showDifference, reference
     useWindowLevels(...)            <span class="c">→ levels, sliced, shown</span>
     cumulativeDifferences(...)      <span class="c">in the browser</span>
@@ -155,7 +158,9 @@ flowchart TB
   &lt;DrawdownPeriodsCard&gt;
   &lt;PerformanceBucketsCard&gt;  → &lt;BarsCard&gt; → &lt;BarChart&gt;
   &lt;DrawdownPerformanceCard&gt; → &lt;BarsCard&gt; → &lt;BarChart&gt;
-  &lt;UploaderCard takenNames&gt;         <span class="c">see Uploading</span></pre>
+  &lt;UploaderCard indices onShowInCharts&gt; <span class="c">see Uploading and deleting</span>
+    &lt;UploadList uploads&gt;            <span class="c">delete buttons</span>
+    &lt;SuccessSummary …&gt;              <span class="c">Show in charts, after submitting</span></pre>
     <div>
       <h3 style="margin-top:0">ChartCard states</h3>
       <div class="scroll">
@@ -184,7 +189,7 @@ flowchart TB
     <tr><td><b>Drawdown Periods</b></td><td><code>/levels</code> + <code>/drawdown-periods</code></td><td><span class="pill fe">slice Window</span> <span class="pill fe">Rebase</span></td><td><span class="pill lw">Lightweight</span> + band primitive</td></tr>
     <tr><td><b>Performance Buckets</b></td><td><code>/performance-buckets</code></td><td>—</td><td><span class="pill ec">ECharts</span></td></tr>
     <tr><td><b>Drawdown Performance</b></td><td><code>/drawdown-performance</code></td><td>—</td><td><span class="pill ec">ECharts</span></td></tr>
-    <tr><td><b>Uploader</b></td><td><code>POST /indices</code></td><td><span class="pill fe">read files and pastes</span> <span class="pill fe">check</span></td><td>—</td></tr>
+    <tr><td><b>Uploader</b></td><td><code>POST</code> · <code>DELETE /indices</code></td><td><span class="pill fe">read files and pastes</span> <span class="pill fe">check</span></td><td>—</td></tr>
   </table>
   </div>
 </section>
@@ -253,12 +258,12 @@ CustomWindowFields
     <div class="tile teal"><b>Backend charts: keepPreviousData</b><p>Drawdowns, Buckets and Drawdown Performance keep the old response as placeholder while the new key loads.</p></div>
     <div class="tile amber"><b>Except Drawdown Period bands</b><p>Old bands would sit on the wrong dates, so they are <em>not</em> kept; <code>periodsToShade</code> also hides them while the Levels on show are a previous selection's.</p></div>
     <div class="tile grey"><b>Match by name, not position</b><p>While old Levels are on show, the selection and the series can differ. <code>withSlots</code> pairs them by name and drops mismatches; the Reference falls back to the Benchmark.</p></div>
-    <div class="tile grey"><b>Rarely refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code>: an Index's Levels don't change while the backend runs. Only the list of Indices is reloaded, after an upload. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
+    <div class="tile grey"><b>Rarely refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code> (none for an unknown Index). A built-in Index's data doesn't change; an upload's can, so see <em>Keeping the cache true</em> below. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
   </div>
 </section>
 
 <section id="upload">
-  <h2><small>7</small>Uploading Indices</h2>
+  <h2><small>7</small>Uploading and deleting Indices</h2>
   <p class="lede">The draft is built and checked in the browser, then sent whole: the backend stores all of it or none, for this browser only, until it restarts (ADR 0002). Roles stay in the browser.</p>
   <pre class="mermaid">
 flowchart LR
@@ -266,6 +271,7 @@ flowchart LR
   R --> D["UploadDraft<br/>names, roles, checks"]
   D -->|"Submit"| P["POST /api/indices"]
   P -->|"201"| OK["reload ['indices']<br/>success summary"]
+  OK -->|"Show in charts"| S["applyUpload<br/>in every card"]
   P -->|"422 · 409 · unreachable"| Err["draft kept<br/>reason shown"]
   Err -->|"edit or retry"| D
   style P fill:#f6f6f6,stroke:#8a8a8a
@@ -275,8 +281,23 @@ flowchart LR
   <div class="grid">
     <div class="tile blue"><b>lib/upload-draft.ts</b><p>The draft is plain immutable data. Every action returns a new one with its messages and whether it can be submitted.</p></div>
     <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken since are flagged.</p></div>
-    <div class="tile amber"><b>In the charts at once</b><p>The list of Indices is reloaded before the upload counts as done, so every card offers the new names. No card's selection changes.</p></div>
+    <div class="tile amber"><b>In the charts at once</b><p>The new entries are put on the cached list and the list is reloaded before the upload counts as done, so every card offers the new names. No selection changes yet.</p></div>
+    <div class="tile red"><b>Show in charts</b><p><code>App</code> passes the upload down and each card runs <code>applyUpload</code> once. An uploaded Benchmark becomes the Benchmark; uploaded Strategies replace all Strategies, ones already selected keeping their slot. A role not uploaded is left as it was, within the Benchmark rules of section 8. A Custom Window returns to 1Y; a preset stays. Cards stay independent afterwards.</p></div>
+    <div class="tile violet"><b>Listing and deleting</b><p><code>UploadList</code> shows the Owner's uploads with their dates. One deletion at a time; the entry leaves the cached list at once, its chart data is dropped, and the list is reloaded (also when the deletion fails).</p></div>
+    <div class="tile amber"><b>Repairing a selection</b><p>Whenever the list changes, each card runs <code>repairSelection</code>. A missing Benchmark becomes Alpha Equity; missing Strategies free their slots; if none is left, Gamma Momentum returns (Alpha Equity if Gamma Momentum is the Benchmark).</p></div>
   </div>
+  <h3>Keeping the cache true</h3>
+  <p class="lede">A name can be deleted and used again, and a backend restart loses every upload, so a name doesn't always mean the same data.</p>
+  <pre class="mermaid">
+flowchart LR
+  E["chart gets 404<br/>UnknownIndexError"] --> L["reload ['indices']"]
+  M["upload · deletion"] --> L
+  L --> G["Indices gone:<br/>drop their chart data"]
+  L --> Up["uploads: drop unused data,<br/>refetch what is on show"]
+  L --> R["cards: repairSelection"]
+  style E fill:#fde8ea,stroke:#d0202e
+  </pre>
+  <p class="lede">Chart query keys carry the Index names in second place (<code>chartKey</code>), which is how the data of one Index is found. A tab learns of another tab's changes only when it next reloads the list.</p>
 </section>
 
 <section id="slots">
@@ -356,18 +377,18 @@ effect [categories, benchmark, strategies, axisSide]
 <section id="approaches">
   <h2><small>10</small>Approaches worth knowing</h2>
   <div class="grid">
-    <div class="tile red"><b>Independent cards</b><p>Each card has its own <code>useState</code> selection, so charts can compare different selections side by side. The shared state is just <code>axisSide</code>, which lives in <code>App</code> and resets on reload.</p></div>
+    <div class="tile red"><b>Independent cards</b><p>Each card has its own <code>useState</code> selection, so charts can compare different selections side by side. <code>App</code> shares only <code>axisSide</code> and <code>shownUpload</code> (an instruction each card applies once); both reset on reload.</p></div>
     <div class="tile blue"><b>Validate at the boundary</b><p>Every response goes through a zod schema mirroring the Pydantic model. Chart controls need no schema: the selects can only offer valid choices, and the Custom Window dates are checked by <code>customWindowErrors</code>. Uploads are checked in the browser, and again by the backend.</p></div>
     <div class="tile teal"><b>One palette</b><p><code>CHART_THEME</code> in <code>lib/colors.ts</code> styles both libraries and the legend. Checked with a palette validator; the legend is always shown because some pairs are borderline for colour-blind readers.</p></div>
     <div class="tile amber"><b>GLOSSARY names in code</b><p>Benchmark, Strategy, Window, Rebase, Reference, Drawdown Period: the code, UI labels and docs use the same words.</p></div>
-    <div class="tile violet"><b>Pure logic, tested</b><p><code>window</code>, <code>strategies</code>, <code>comparison</code>, <code>drawdown-periods</code>, <code>upload-draft</code>, <code>api</code> and the chart helpers have Vitest tests next to them.</p></div>
+    <div class="tile violet"><b>Pure logic, tested</b><p><code>window</code>, <code>strategies</code>, <code>comparison</code>, <code>drawdown-periods</code>, <code>upload-draft</code>, <code>window-selection</code>, <code>queries</code>, <code>api</code> and the chart helpers have Vitest tests next to them.</p></div>
     <div class="tile grey"><b>Tooling</b><p>Vite + Tailwind v4 + shadcn/ui; oxlint; <code>tsc -b</code> typecheck; dev proxy <code>/api → 127.0.0.1:8000</code>.</p></div>
   </div>
 <pre>npm run dev · npm run typecheck · npm run lint · npm test</pre>
 </section>
 
 </main>
-<footer>Generated from the code at commit 6bdd32a · see also GLOSSARY.md and docs/adr/</footer>
+<footer>Generated from the code at commit f7578c1 · see also GLOSSARY.md and docs/adr/</footer>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
   mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
