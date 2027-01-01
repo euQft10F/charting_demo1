@@ -9,7 +9,7 @@ import { withSlots } from '@/lib/strategies'
 
 export function DrawdownCard({ indices, axisSide, shownUpload }: CardProps) {
   const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
-  const drawdowns = useDrawdowns(benchmark, strategyNames, range)
+  const drawdowns = useDrawdowns(benchmark, strategyNames, range, indices)
   const data = drawdowns.data
   const lines = data && withSlots(strategies, data.strategies)
 

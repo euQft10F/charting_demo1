@@ -39,7 +39,7 @@ describe('uploadIndices', () => {
   const respond = (status: number, body: string) => () => Promise.resolve(new Response(body, { status }))
 
   it('sends each Index’s name, dates and values, without its role', async () => {
-    const entry = { name: 'Fund', start: '2024-01-02', end: '2024-01-03', uploaded: true }
+    const entry = { name: 'Fund', start: '2024-01-02', end: '2024-01-03', uploaded: true, revision: 'r1' }
     const fetch = vi.fn(respond(201, JSON.stringify({ indices: [entry] })))
     vi.stubGlobal('fetch', fetch)
 

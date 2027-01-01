@@ -13,7 +13,7 @@ export function PerformanceBucketsCard({ indices, axisSide, shownUpload }: CardP
   const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
   const [frequency, setFrequency] = useState<ReturnFrequency>('daily')
 
-  const buckets = usePerformanceBuckets({ benchmark, strategies: strategyNames, ...range, frequency })
+  const buckets = usePerformanceBuckets({ benchmark, strategies: strategyNames, ...range, frequency }, indices)
 
   return (
     <BarsCard

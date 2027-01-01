@@ -12,6 +12,8 @@ const indexInfoSchema = z.object({
   end: z.iso.date(),
   /** False for a built-in Index. */
   uploaded: z.boolean(),
+  /** Changes when the name comes to stand for other data; null for a built-in Index. */
+  revision: z.string().nullable(),
 })
 export type IndexInfo = z.infer<typeof indexInfoSchema>
 

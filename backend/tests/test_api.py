@@ -13,9 +13,27 @@ def test_lists_each_index_with_its_own_dates(dataset: pd.DataFrame, client_for: 
     assert res.status_code == 200
     assert res.json() == {
         "indices": [
-            {"name": "Index A", "start": "2024-01-01", "end": "2024-01-05", "uploaded": False},
-            {"name": "Index B", "start": "2024-01-01", "end": "2024-01-05", "uploaded": False},
-            {"name": "Index C", "start": "2024-01-02", "end": "2024-01-04", "uploaded": False},
+            {
+                "name": "Index A",
+                "start": "2024-01-01",
+                "end": "2024-01-05",
+                "uploaded": False,
+                "revision": None,
+            },
+            {
+                "name": "Index B",
+                "start": "2024-01-01",
+                "end": "2024-01-05",
+                "uploaded": False,
+                "revision": None,
+            },
+            {
+                "name": "Index C",
+                "start": "2024-01-02",
+                "end": "2024-01-04",
+                "uploaded": False,
+                "revision": None,
+            },
         ]
     }
 

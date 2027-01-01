@@ -17,7 +17,7 @@ export function DrawdownPeriodsCard({ indices, axisSide, shownUpload }: CardProp
   const [rebased, setRebased] = useState(true)
 
   const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, selection.window, indices, rebased)
-  const periods = useDrawdownPeriods(benchmark, strategyNames, range, count)
+  const periods = useDrawdownPeriods(benchmark, strategyNames, range, count, indices)
 
   return (
     <ChartCard

@@ -26,14 +26,31 @@ def names(client: TestClient) -> list[str]:
     return [i["name"] for i in client.get("/api/indices").json()["indices"]]
 
 
+def revisions(client: TestClient) -> dict[str, str | None]:
+    return {i["name"]: i["revision"] for i in client.get("/api/indices").json()["indices"]}
+
+
 def test_an_upload_is_stored_and_listed_with_its_own_dates(client: TestClient) -> None:
     res = upload(client, index("  Fund "), index("Other", DATES[1:], [1, 2]))
 
-    uploaded = [
-        {"name": "Fund", "start": "2024-01-01", "end": "2024-01-03", "uploaded": True},
-        {"name": "Other", "start": "2024-01-02", "end": "2024-01-03", "uploaded": True},
-    ]
     assert res.status_code == 201, res.text
+    fund, other = (i["revision"] for i in res.json()["indices"])
+    uploaded = [
+        {
+            "name": "Fund",
+            "start": "2024-01-01",
+            "end": "2024-01-03",
+            "uploaded": True,
+            "revision": fund,
+        },
+        {
+            "name": "Other",
+            "start": "2024-01-02",
+            "end": "2024-01-03",
+            "uploaded": True,
+            "revision": other,
+        },
+    ]
     assert res.json() == {"indices": uploaded}
     listed = client.get("/api/indices").json()["indices"]
     assert [i["name"] for i in listed] == [*BUILT_IN, "Fund", "Other"]
@@ -240,3 +257,31 @@ def test_only_your_own_uploads_can_be_deleted(dataset: pd.DataFrame, client_for:
         assert res.status_code == 404
         assert res.json() == {"detail": f"You have no uploaded Index named “{name}”."}
     assert names(mine) == [*BUILT_IN, "Mine"]
+
+
+def test_only_uploads_have_a_revision_and_it_stays_while_others_come_and_go(
+    client: TestClient,
+) -> None:
+    upload(client, index("Fund"))
+    first = revisions(client)
+
+    upload(client, index("Other"))
+    upload(client, index("Fund"))  # rejected, as the name is taken
+    delete(client, "Other")
+
+    assert first["Index A"] is None
+    assert first["Fund"]
+    assert revisions(client) == first
+
+
+def test_an_upload_under_a_deleted_name_has_a_new_revision(client: TestClient) -> None:
+    upload(client, index("Fund"), index("Other"))
+    before = revisions(client)
+
+    delete(client, "Fund")
+    upload(client, index("Fund"))
+
+    after = revisions(client)
+    assert after["Fund"] != before["Fund"]
+    assert after["Fund"] != after["Other"]
+    assert after["Other"] == before["Other"]

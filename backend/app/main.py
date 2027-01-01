@@ -119,10 +119,8 @@ def upload_indices(
         i.name: pd.Series(i.values, index=pd.DatetimeIndex(i.dates), name=i.name).sort_index()
         for i in upload.indices
     }
-    store.add(owner, new, reserved=[str(c) for c in data.columns])
-    return IndicesResponse(
-        indices=[entry(name, levels, uploaded=True) for name, levels in new.items()]
-    )
+    added = store.add(owner, new, reserved=[str(c) for c in data.columns])
+    return IndicesResponse(indices=[entry(name, u.levels, u.revision) for name, u in added.items()])
 
 
 @app.delete("/api/indices", status_code=204)

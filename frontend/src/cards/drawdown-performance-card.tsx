@@ -11,7 +11,7 @@ export function DrawdownPerformanceCard({ indices, axisSide, shownUpload }: Card
   const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
 
-  const performance = useDrawdownPerformance(benchmark, strategyNames, range, count)
+  const performance = useDrawdownPerformance(benchmark, strategyNames, range, count, indices)
 
   return (
     <BarsCard

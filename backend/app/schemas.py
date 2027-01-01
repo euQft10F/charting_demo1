@@ -20,6 +20,8 @@ class IndexInfo(BaseModel):
     start: dt.date
     end: dt.date
     uploaded: bool  # False for a built-in Index
+    # Changes when the name comes to stand for other data; None for a built-in Index.
+    revision: str | None
 
 
 class IndicesResponse(BaseModel):
