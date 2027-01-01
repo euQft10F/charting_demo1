@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import type { UploadedIndex } from '@/lib/upload-draft'
 import type { DateRange } from '@/lib/window'
 
 // Mirrors the backend Pydantic models.
@@ -74,13 +75,17 @@ export const drawdownPeriodsResponseSchema = z.object({
 export type DrawdownPeriodsResponse = z.infer<typeof drawdownPeriodsResponseSchema>
 export type DrawdownPeriod = DrawdownPeriodsResponse['periods'][number]
 
-async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
-  const res = await fetch(path, { signal })
+/** The response's body, or an error saying why the backend refused. */
+async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
   if (!res.ok) {
     const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
     throw new Error(typeof detail === 'string' ? detail : `Request failed (${res.status})`)
   }
   return schema.parse(await res.json())
+}
+
+async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
+  return readJson(await fetch(path, { signal }), schema)
 }
 
 /** Query parameters: `query`'s, and a repeated `strategy` for each of the `strategies`. */
@@ -92,6 +97,25 @@ function paramsWithStrategies(query: Record<string, string>, strategies: string[
 
 export function fetchIndices(signal: AbortSignal): Promise<IndicesResponse> {
   return getJson('/api/indices', indicesResponseSchema, signal)
+}
+
+/** Stores the Indices, all or none; their roles stay in the browser. Gives the new entries. */
+export async function uploadIndices(indices: UploadedIndex[]): Promise<IndicesResponse> {
+  const body = {
+    indices: indices.map(({ name, levels }) => ({
+      name,
+      dates: levels.map((l) => l.date),
+      values: levels.map((l) => l.value),
+    })),
+  }
+  const res = await fetch('/api/indices', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => {
+    throw new Error('Could not reach the backend. Check your connection and try again.')
+  })
+  return readJson(res, indicesResponseSchema)
 }
 
 export function fetchLevels(names: string[], signal: AbortSignal): Promise<LevelsResponse> {

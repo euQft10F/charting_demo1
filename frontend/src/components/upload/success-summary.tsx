@@ -13,7 +13,7 @@ interface SuccessSummaryProps {
   onUploadMore: () => void
 }
 
-/** What was accepted, after submitting. Takes the focus, as the button that had it is gone. */
+/** What was stored, after submitting. Takes the focus, as the button that had it is gone. */
 export function SuccessSummary({ indices, onUploadMore }: SuccessSummaryProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
@@ -25,7 +25,7 @@ export function SuccessSummary({ indices, onUploadMore }: SuccessSummaryProps) {
           Upload accepted: {countOf(indices.length, 'Index', 'Indices')}
         </h3>
         <p className="text-sm text-muted-foreground">
-          This is a demo: nothing was sent, and the charts do not change.
+          You can now choose them as a Benchmark or Strategies in any chart.
         </p>
       </div>
       <Table>

@@ -17,6 +17,8 @@ export interface ReadColumn extends UploadColumn {
   values: (number | null)[]
   /** Why the values can't be used, whatever the column's role. */
   problem: UploadMessage | null
+  /** Why the Levels block submission while the column is included, which it starts as. */
+  levelProblem: UploadMessage | null
   /** What is odd about the values, whatever the column's role. */
   remarks: UploadMessage[]
   /** Why the column started excluded; null once its role has been chosen. */
@@ -153,7 +155,7 @@ function readValues(
   { rows }: ParsedTable,
   index: number,
   mark: DecimalMark,
-): Pick<ReadColumn, 'values' | 'problem' | 'remarks'> {
+): Pick<ReadColumn, 'values' | 'problem' | 'levelProblem' | 'remarks'> {
   let firstText: { cell: string; row: number } | null = null
   let textCount = 0
   const values = rows.map(({ cells, number }) => {
@@ -173,7 +175,16 @@ function readValues(
     remarks.push({ text: 'This looks like returns, not Levels. Returns are not converted.' })
   }
   const problem = firstText ? describeText(firstText, textCount) : present.length ? null : { text: 'No values.' }
-  return { values, problem, remarks }
+  return { values, problem, levelProblem: findLevelProblem(rows, index, values), remarks }
+}
+
+/** Blocks on the first Level that is zero or negative. */
+function findLevelProblem(rows: ParsedTable['rows'], index: number, values: (number | null)[]): UploadMessage | null {
+  const bad = values.flatMap((value, row) => (value !== null && value <= 0 ? [row] : []))
+  if (!bad.length) return null
+  const { cells, number } = rows[bad[0]]
+  const others = bad.length > 1 ? ` (and ${bad.length - 1} more like it)` : ''
+  return { text: `Levels must be above 0, but “${shorten(cells[index].trim())}” is not${others}.`, row: number }
 }
 
 function describeText({ cell, row }: { cell: string; row: number }, count: number): UploadMessage {
@@ -181,7 +192,7 @@ function describeText({ cell, row }: { cell: string; row: number }, count: numbe
   return { text: `“${shorten(cell)}” is not a number${others}.`, row }
 }
 
-/** Levels are above 0, and seldom this close to it. */
+/** Levels are seldom as close to 0 as returns are. */
 function looksLikeReturns(values: number[]): boolean {
   const total = values.reduce((sum, v) => sum + v, 0)
   return values.some((v) => v <= 0) || (values.length > 0 && total / values.length < 0.5)

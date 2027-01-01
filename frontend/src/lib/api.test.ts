@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchIndices } from '@/lib/api'
+import { fetchIndices, uploadIndices } from '@/lib/api'
 
 /** A `fetch` whose response never arrives, so only aborting its signal settles it. */
 function pendingFetch(_path: string, init?: RequestInit): Promise<Response> {
@@ -25,4 +25,42 @@ it('aborts its request when the signal given to a fetcher is aborted', async () 
   const request = fetchIndices(controller.signal)
   controller.abort()
   await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+})
+
+describe('uploadIndices', () => {
+  const fund = {
+    name: 'Fund',
+    role: 'strategy' as const,
+    levels: [
+      { date: '2024-01-02', value: 100 },
+      { date: '2024-01-03', value: 101 },
+    ],
+  }
+  const respond = (status: number, body: string) => () => Promise.resolve(new Response(body, { status }))
+
+  it('sends each Index’s name, dates and values, without its role', async () => {
+    const entry = { name: 'Fund', start: '2024-01-02', end: '2024-01-03', uploaded: true }
+    const fetch = vi.fn(respond(201, JSON.stringify({ indices: [entry] })))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(uploadIndices([fund])).resolves.toEqual({ indices: [entry] })
+    const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect([path, init.method]).toEqual(['/api/indices', 'POST'])
+    expect(JSON.parse(init.body as string)).toEqual({
+      indices: [{ name: 'Fund', dates: ['2024-01-02', '2024-01-03'], values: [100, 101] }],
+    })
+  })
+
+  it.each([
+    ['why the backend rejected the upload', respond(409, '{"detail":"Taken."}'), 'Taken.'],
+    ['the status, when the backend gives no reason', respond(500, ''), 'Request failed (500)'],
+    [
+      'a lost connection',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      'Could not reach the backend. Check your connection and try again.',
+    ],
+  ])('fails with %s', async (_, fetch, message) => {
+    vi.stubGlobal('fetch', fetch)
+    await expect(uploadIndices([fund])).rejects.toThrow(message)
+  })
 })

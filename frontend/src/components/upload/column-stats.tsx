@@ -3,7 +3,9 @@ import { countOf } from '@/lib/format'
 import type { UploadColumn } from '@/lib/upload-draft'
 import { cn } from '@/lib/utils'
 
-const formatLevel = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })
+/** Two decimals, or four significant digits below 1, so that a tiny Level doesn't read as 0. */
+const formatLevel = (value: number) =>
+  value.toLocaleString('en', Math.abs(value) < 1 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 2 })
 
 /** A column at a glance, to confirm it was read correctly: sparkline, dates, row count, first and last Level. Faded when excluded. */
 export function ColumnStats({ column: { levels, role } }: { column: UploadColumn }) {

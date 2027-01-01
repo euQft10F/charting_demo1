@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 
 import { addDifferencePane, DIFFERENCE_PANE, LEVELS_PANE, type DifferencePane } from '@/charts/difference-pane'
 import {
+  levelPriceFormat,
   lineOptions,
   setLevelScaleMode,
   showSingleAxis,
@@ -104,11 +105,12 @@ export function ComparisonChart({
   }, [axisSide, logScale, showDifference])
 
   useEffect(() => {
-    handles.current!.benchmark.setData(toData(dates, benchmark))
-  }, [dates, benchmark])
-  useEffect(() => {
-    handles.current!.levels.sync(dates, strategies, axisSide)
-  }, [dates, strategies, axisSide])
+    const h = handles.current!
+    const priceFormat = levelPriceFormat([benchmark, ...strategies.map((s) => s.values)])
+    h.benchmark.applyOptions({ priceFormat })
+    h.benchmark.setData(toData(dates, benchmark))
+    h.levels.sync(dates, strategies, axisSide, priceFormat)
+  }, [dates, benchmark, strategies, axisSide])
 
   useEffect(() => {
     handles.current!.difference?.label.applyOptions({

@@ -1,7 +1,12 @@
 import datetime as dt
+import math
+from collections import Counter
+from itertools import pairwise
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator, model_validator
+
+from app.uploads import name_key
 
 # Why there is nothing, or nothing worth drawing, to show: the selected Indices have no Shared Days,
 # or the Window holds fewer than two of them. None otherwise.
@@ -19,6 +24,61 @@ class IndexInfo(BaseModel):
 
 class IndicesResponse(BaseModel):
     indices: list[IndexInfo]
+
+
+class UploadIndex(BaseModel):
+    """One Index to upload: its name, and a Level for each of its dates, in any order."""
+
+    name: str
+    dates: list[dt.date]
+    values: list[float | None]  # None is rejected, with the date it is on
+
+    @field_validator("name")
+    @classmethod
+    def has_a_name(cls, name: str) -> str:
+        if not name.strip():
+            raise ValueError("Every Index needs a name.")
+        return name.strip()
+
+    @model_validator(mode="after")
+    def has_usable_levels(self) -> UploadIndex:
+        index = f"“{self.name}”"
+        if len(self.dates) != len(self.values):
+            raise ValueError(f"{index} has {len(self.dates)} dates but {len(self.values)} Levels.")
+        if len(self.dates) < 2:
+            raise ValueError(f"{index} needs at least 2 Levels.")
+        for date, value in zip(self.dates, self.values, strict=True):
+            if value is None or math.isnan(value):
+                raise ValueError(f"{index} has no Level on {date}.")
+            if math.isinf(value):
+                raise ValueError(f"{index} has an infinite Level on {date}.")
+            if value <= 0:
+                raise ValueError(
+                    f"{index} has a Level of {value:g} on {date}; Levels must be above 0."
+                )
+        for earlier, later in pairwise(sorted(self.dates)):
+            if earlier == later:
+                raise ValueError(f"{index} has {later} twice.")
+        return self
+
+
+class UploadRequest(BaseModel):
+    """The Indices of one upload, stored together or not at all."""
+
+    indices: list[UploadIndex]
+
+    @field_validator("indices")
+    @classmethod
+    def can_be_told_apart(cls, indices: list[UploadIndex]) -> list[UploadIndex]:
+        if not indices:
+            raise ValueError("There are no Indices to upload.")
+        counts = Counter(name_key(i.name) for i in indices)
+        # One spelling of each repeated name, the last.
+        repeated = {name_key(i.name): i.name for i in indices if counts[name_key(i.name)] > 1}
+        if repeated:
+            names = ", ".join(f"“{n}”" for n in repeated.values())
+            raise ValueError(f"Names are used more than once: {names}.")
+        return indices
 
 
 class Series(BaseModel):

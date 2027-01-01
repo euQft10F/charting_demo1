@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   fetchDrawdownPerformance,
@@ -7,6 +7,7 @@ import {
   fetchIndices,
   fetchLevels,
   fetchPerformanceBuckets,
+  uploadIndices,
   type LevelsResponse,
   type PerformanceBucketsRequest,
 } from '@/lib/api'
@@ -25,6 +26,22 @@ export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
 
 export function useIndices() {
   return useQuery({ queryKey: ['indices'], queryFn: ({ signal }) => fetchIndices(signal) })
+}
+
+/** Uploads Indices; the list of Indices is reloaded whether the backend takes them or not. */
+export function useUploadIndices() {
+  const queryClient = useQueryClient()
+  const reloadIndices = () => queryClient.invalidateQueries({ queryKey: ['indices'] })
+  return useMutation({
+    mutationFn: uploadIndices,
+    // Fail at once without a connection, rather than wait for one.
+    networkMode: 'always',
+    // The new Indices are on offer everywhere by the time the upload counts as done.
+    onSuccess: reloadIndices,
+    // A name may have been rejected as taken elsewhere, such as in another tab. Not awaited, so that
+    // the failure shows at once.
+    onError: () => void reloadIndices(),
+  })
 }
 
 /** The Levels response as the charts take it: the Benchmark's series apart from the Strategies'. */

@@ -26,12 +26,15 @@ export default function App() {
         </p>
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-        {indices.isPending ? (
-          <div className="flex justify-center p-12">
-            <Spinner className="size-8 text-primary" />
-          </div>
-        ) : indices.isError ? (
-          <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>
+        {/* A failed reload keeps the page, and with it any upload still being put together. */}
+        {!indices.data ? (
+          indices.isError ? (
+            <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>
+          ) : (
+            <div className="flex justify-center p-12">
+              <Spinner className="size-8 text-primary" />
+            </div>
+          )
         ) : (
           <>
             <ComparisonCard indices={indices.data.indices} axisSide={axisSide} onAxisSideChange={setAxisSide} />
@@ -39,7 +42,7 @@ export default function App() {
             <DrawdownPeriodsCard indices={indices.data.indices} axisSide={axisSide} />
             <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} />
             <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} />
-            <UploaderCard builtInNames={indices.data.indices.map((i) => i.name)} />
+            <UploaderCard takenNames={indices.data.indices.map((i) => i.name)} />
           </>
         )}
       </main>

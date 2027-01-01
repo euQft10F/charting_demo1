@@ -1,6 +1,7 @@
 import type {
   IChartApi,
   ISeriesApi,
+  PriceFormat,
   SeriesDataItemTypeMap,
   SeriesDefinition,
   SeriesPartialOptionsMap,
@@ -46,9 +47,9 @@ export class StrategySeries<T extends ValueSeriesType> {
   /**
    * Strategies added since the last call get a series and removed ones lose theirs; the others keep
    * theirs. New series are added last, so they draw on top. Every series is styled for its slot, put on
-   * the `axisSide` axis and given its values.
+   * the `axisSide` axis and given its values. `priceFormat` replaces the style's, when given.
    */
-  sync(dates: string[], strategies: StrategyValues[], axisSide: AxisSide) {
+  sync(dates: string[], strategies: StrategyValues[], axisSide: AxisSide, priceFormat?: PriceFormat) {
     const names = new Set(strategies.map((s) => s.name))
     for (const [name, series] of this.drawn) {
       if (names.has(name)) continue
@@ -61,7 +62,11 @@ export class StrategySeries<T extends ValueSeriesType> {
         series = this.chart.addSeries(this.definition, {}, this.pane)
         this.drawn.set(name, series)
       }
-      series.applyOptions({ ...this.style(strategyColor(slot)), priceScaleId: axisSide })
+      series.applyOptions({
+        ...this.style(strategyColor(slot)),
+        priceScaleId: axisSide,
+        ...(priceFormat && { priceFormat }),
+      })
       series.setData(toData(dates, values) as SeriesDataItemTypeMap[T][])
     }
   }

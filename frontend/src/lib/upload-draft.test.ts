@@ -10,6 +10,7 @@ import {
   setDateOrder,
   setRole,
   toUploadedIndices,
+  withTakenNames,
   type UploadDraft,
   type UploadRole,
 } from '@/lib/upload-draft'
@@ -410,10 +411,32 @@ describe('what blocks submission', () => {
     expect(setRole(draft, columns(draft)[1].id, 'excluded').canSubmit).toBe(true)
   })
 
-  it('the name of a built-in Index', () => {
-    const draft = rename(read(withColumns('A')), 'A', 'alpha')
-    expect(columns(draft)[0].errors).toEqual([message(/built-in/, { column: 'alpha' })])
+  it('the name of an Index there already is, whatever its case and surrounding spaces', () => {
+    const draft = rename(read(withColumns('A')), 'A', ' alpha ')
+    expect(columns(draft)[0].errors).toEqual([message(/already/, { column: 'alpha' })])
     expect(draft.canSubmit).toBe(false)
+  })
+
+  it('a name that an Index has taken since the column was named, until it is free again', () => {
+    const draft = read(withColumns('Fund'))
+    const taken = withTakenNames(draft, ['Alpha', 'Beta', 'FUND'])
+    expect(columns(taken)[0].errors).toEqual([message(/already/, { column: 'Fund' })])
+    expect(taken.canSubmit).toBe(false)
+    expect(withTakenNames(taken, ['Alpha', 'Beta']).canSubmit).toBe(true)
+  })
+
+  it.each([
+    ['a zero', ['100', '0'], /“0”/],
+    ['negative values', ['100', '-1', '-2'], /“-1”.*1 more/],
+  ])('%s, at its place in the data', (_, cells, text) => {
+    const draft = read(lines('Date,A', ...cells.map((c, i) => `2024-01-0${i + 1},${c}`)))
+    const [column] = columns(draft)
+    // The column stays included: it is the upload that is blocked.
+    expect(column.role).toBe('strategy')
+    expect(column.errors).toEqual([message(text, { row: 3, column: 'A' })])
+    expect(column.errors[0].text).toMatch(/above 0/)
+    expect(draft.canSubmit).toBe(false)
+    expect(columns(setRoleOf(draft, 'A', 'excluded'))[0].errors).toEqual([])
   })
 
   it('duplicate dates, while a column of the source is included', () => {
@@ -457,11 +480,8 @@ describe('what only warns', () => {
     expect(draft.canSubmit).toBe(true)
   })
 
-  it.each([
-    ['negative values', ['100', '-1']],
-    ['a zero', ['100', '0']],
-    ['small values around 0', ['0.01', '0.002', '0.005']],
-  ])('a column that looks like returns: %s', (_, cells) => {
+  it('a column of positive values around 0, which looks like returns', () => {
+    const cells = ['0.01', '0.002', '0.005']
     const draft = read(lines('Date,A', ...cells.map((c, i) => `2024-01-0${i + 1},${c}`)))
     expect(columns(draft)[0].warnings).toEqual([message(/returns/, { column: 'A' })])
     expect(draft.canSubmit).toBe(true)

@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
-import { submitUpload } from '@/lib/submit-upload'
+import { useUploadIndices } from '@/lib/queries'
 import {
   addSource,
   createDraft,
@@ -10,6 +10,7 @@ import {
   setDateOrder,
   setRole,
   toUploadedIndices,
+  withTakenNames,
   type DateOrder,
   type SourceInput,
   type UploadDraft,
@@ -24,15 +25,17 @@ export type UploadStatus = 'editing' | 'submitting' | 'submitted'
 
 /**
  * An upload from first file to submission: the draft, the actions on it and where it stands. The
- * draft can only be changed while `status` is `editing`.
+ * draft can only be changed while `status` is `editing`. A failed submission keeps the draft.
+ * `takenNames` are those of the Indices there are now.
  */
-export function useUploadDraft(builtInNames: string[]) {
-  const [draft, setDraft] = useState(() => createDraft(builtInNames))
+export function useUploadDraft(takenNames: string[]) {
+  const [draft, setDraft] = useState(() => createDraft(takenNames))
   // The draft as last set, for files that finish reading after it has changed.
   const latest = useRef(draft)
   const [fileErrors, setFileErrors] = useState<UploadMessage[]>([])
   const [pendingReads, setPendingReads] = useState(0)
-  const [status, setStatus] = useState<UploadStatus>('editing')
+  const submission = useUploadIndices()
+  const status: UploadStatus = submission.isPending ? 'submitting' : submission.isSuccess ? 'submitted' : 'editing'
   const isReading = pendingReads > 0
 
   const update = (next: UploadDraft) => {
@@ -40,14 +43,28 @@ export function useUploadDraft(builtInNames: string[]) {
     setDraft(next)
   }
 
-  const edit = (change: (draft: UploadDraft) => UploadDraft) => {
-    if (status === 'editing') update(change(latest.current))
+  /** Takes away why the last submission failed, once the draft is changed. */
+  const clearSubmitError = () => {
+    if (submission.isError) submission.reset()
   }
+
+  const edit = (change: (draft: UploadDraft) => UploadDraft) => {
+    if (status !== 'editing') return
+    clearSubmitError()
+    update(change(latest.current))
+  }
+
+  // Names can be taken while the draft is open. Not rechecked after submitting, when they are the draft's own.
+  const recheckNames = useEffectEvent(() => update(withTakenNames(latest.current, takenNames)))
+  useEffect(() => {
+    if (status === 'editing') recheckNames()
+  }, [takenNames, status])
 
   /** Adds a source; gives why it was refused, or null. */
   const add = (input: SourceInput) => {
     const result = addSource(latest.current, input)
     if (!result.ok) return result.error
+    clearSubmitError()
     update(result.draft)
     return null
   }
@@ -74,6 +91,8 @@ export function useUploadDraft(builtInNames: string[]) {
     /** Files are being read; submitting has to wait. */
     isReading,
     status,
+    /** Why the last submission failed; null once the draft has changed since. */
+    submitError: submission.error?.message ?? null,
 
     /** Adds the files fit to read; why the others were refused goes to `fileErrors`. */
     addFiles: (chosen: File[]) => {
@@ -100,17 +119,15 @@ export function useUploadDraft(builtInNames: string[]) {
     setDateOrder: (sourceId: string, order: DateOrder) => edit((d) => setDateOrder(d, sourceId, order)),
 
     /** Does nothing while something blocks. */
-    submit: async () => {
+    submit: () => {
       if (status !== 'editing' || isReading || !draft.canSubmit) return
-      setStatus('submitting')
-      await submitUpload(toUploadedIndices(draft))
-      setStatus('submitted')
+      submission.mutate(toUploadedIndices(draft))
     },
     /** Back to an empty draft. */
     reset: () => {
-      update(createDraft(builtInNames))
+      update(createDraft(takenNames))
       setFileErrors([])
-      setStatus('editing')
+      submission.reset()
     },
   }
 }

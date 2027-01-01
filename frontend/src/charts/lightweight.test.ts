@@ -1,7 +1,7 @@
 import { PriceScaleMode, type IChartApi } from 'lightweight-charts'
 import { describe, expect, it } from 'vitest'
 
-import { setLevelScaleMode } from '@/charts/lightweight'
+import { levelPriceFormat, setLevelScaleMode } from '@/charts/lightweight'
 import type { AxisSide } from '@/lib/axis-side'
 
 /**
@@ -53,5 +53,24 @@ describe('setLevelScaleMode', () => {
 
     expect(mode('right', LEVELS)).toBe(PriceScaleMode.Normal)
     expect(mode('right', DIFFERENCE)).toBe(PriceScaleMode.Normal)
+  })
+})
+
+describe('levelPriceFormat', () => {
+  it.each([
+    [[[100, 250.5], [1]], 100.5, '100.50'],
+    [[[100], [0.5, 2]], 0.5, '0.5000'],
+    [[[0.000000123456], [100]], 0.000000123456, '0.0000001235'],
+    // Only a value below 1 needs the extra decimals, whatever else shares its axis.
+    [[[0.000000123456], [100]], 100, '100.00'],
+    [[[0.000000123456], [100]], 0, '0.00'],
+    [[[]], 100, '100.00'],
+  ])('prints, on an axis of %j, %d as %s', (levels, level, text) => {
+    expect(levelPriceFormat(levels).formatter(level)).toBe(text)
+  })
+
+  it('lets the axis step as finely as it prints', () => {
+    expect(levelPriceFormat([[100]]).minMove).toBeCloseTo(0.01)
+    expect(levelPriceFormat([[0.000000123456]]).minMove).toBeCloseTo(1e-10, 12)
   })
 })

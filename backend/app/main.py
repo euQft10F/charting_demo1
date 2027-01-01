@@ -5,12 +5,14 @@ from typing import Annotated, NamedTuple
 
 import pandas as pd
 from fastapi import Depends, FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.buckets import BUCKET_LABELS, Frequency, bucket_means
 from app.catalogue import Catalogue, UnknownIndex
 from app.data import get_dataset
 from app.drawdowns import Episode, deepest_drawdown_episodes, drawdown
+from app.owner import get_owner
 from app.schemas import (
     BarsResponse,
     DrawdownPeriod,
@@ -20,7 +22,9 @@ from app.schemas import (
     IndicesResponse,
     LevelsResponse,
     Series,
+    UploadRequest,
 )
+from app.uploads import NameTaken, UploadStore, get_upload_store
 
 
 @asynccontextmanager
@@ -42,8 +46,12 @@ Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)
 PeriodCount = Annotated[int, Query(ge=1, le=10)]
 
 
-def get_catalogue(data: Dataset) -> Catalogue:
-    return Catalogue(data)
+Owner = Annotated[str, Depends(get_owner)]
+Store = Annotated[UploadStore, Depends(get_upload_store)]
+
+
+def get_catalogue(data: Dataset, owner: Owner, store: Store) -> Catalogue:
+    return Catalogue(data, store.get(owner))
 
 
 Charted = Annotated[Catalogue, Depends(get_catalogue)]
@@ -52,6 +60,24 @@ Charted = Annotated[Catalogue, Depends(get_catalogue)]
 @app.exception_handler(UnknownIndex)
 def unknown_index(request: Request, error: UnknownIndex) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=404)
+
+
+@app.exception_handler(NameTaken)
+def name_taken(request: Request, error: NameTaken) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=409)
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_request(request: Request, error: RequestValidationError) -> JSONResponse:
+    """A 422 whose `detail` is one string, to show as it is, rather than FastAPI's list."""
+    messages = [
+        # Our own checks say it all; Pydantic's need to say where.
+        problem["msg"].removeprefix("Value error, ")
+        if problem["type"] == "value_error"
+        else f"{'.'.join(str(part) for part in problem['loc'][1:])}: {problem['msg']}."
+        for problem in error.errors()
+    ]
+    return JSONResponse({"detail": " ".join(messages)}, status_code=422)
 
 
 class Window(NamedTuple):
@@ -82,6 +108,19 @@ def empty_reason(levels: pd.DataFrame, window: pd.DataFrame) -> EmptyReason:
 @app.get("/api/indices")
 def list_indices(catalogue: Charted) -> IndicesResponse:
     return IndicesResponse(indices=catalogue.entries())
+
+
+@app.post("/api/indices", status_code=201)
+def upload_indices(
+    upload: UploadRequest, data: Dataset, owner: Owner, store: Store
+) -> IndicesResponse:
+    """Stores all the Indices, or none of them; answers with the new entries."""
+    new = {
+        i.name: pd.Series(i.values, index=pd.DatetimeIndex(i.dates), name=i.name).sort_index()
+        for i in upload.indices
+    }
+    store.add(owner, new, reserved=[str(c) for c in data.columns])
+    return IndicesResponse(indices=[e for e in Catalogue(data, new).entries() if e.uploaded])
 
 
 @app.get("/api/drawdown-periods")

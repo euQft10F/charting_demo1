@@ -67,8 +67,8 @@ export interface UploadSource {
 
 /** Everything the interface shows. Plain immutable data. */
 export interface UploadDraft {
-  /** Names an upload may not reuse. */
-  builtInNames: string[]
+  /** Names an upload may not reuse: those of every Index there already is. */
+  takenNames: string[]
   sources: UploadSource[]
   /** Problems across sources: no column included, no shared dates. */
   errors: UploadMessage[]
@@ -102,8 +102,8 @@ const sourcesOf = (draft: UploadDraft) => draft.sources as ReadSource[]
 
 const columnsOf = (sources: ReadSource[]) => sources.flatMap((source) => source.columns)
 
-export function createDraft(builtInNames: string[]): UploadDraft {
-  return { builtInNames, sources: [], errors: [], warnings: [], overlap: null, canSubmit: false }
+export function createDraft(takenNames: string[]): UploadDraft {
+  return { takenNames, sources: [], errors: [], warnings: [], overlap: null, canSubmit: false }
 }
 
 /** The dates that every column has, from Levels in date order. */
@@ -141,12 +141,12 @@ const isIncluded = (column: UploadColumn) => column.role !== 'excluded'
 const isStrategy = (column: UploadColumn) => column.role === 'strategy'
 const isBenchmark = (column: UploadColumn) => column.role === 'benchmark'
 
-/** Names that differ only in case or surrounding spaces count as the same. */
+/** Names that differ only in case or surrounding spaces count as the same (keep in step with backend/app/uploads.py). */
 const nameKey = (name: string) => name.trim().toLowerCase()
 
 /** The sources with their messages, given their names and roles. */
-function checkSources(sources: ReadSource[], builtInNames: string[]): ReadSource[] {
-  const builtIn = new Set(builtInNames.map(nameKey))
+function checkSources(sources: ReadSource[], takenNames: string[]): ReadSource[] {
+  const taken = new Set(takenNames.map(nameKey))
   const uses = new Map<string, number>()
   for (const column of columnsOf(sources).filter(isIncluded)) {
     const key = nameKey(column.name)
@@ -155,7 +155,7 @@ function checkSources(sources: ReadSource[], builtInNames: string[]): ReadSource
   const nameProblem = (name: string): string | null => {
     const key = nameKey(name)
     if (!key) return 'Enter a name.'
-    if (builtIn.has(key)) return 'This is the name of a built-in Index: choose another.'
+    if (taken.has(key)) return 'There is already an Index with this name: choose another.'
     return (uses.get(key) ?? 0) > 1 ? 'Another column has the same name.' : null
   }
   const checkColumn = (column: ReadColumn): ReadColumn => {
@@ -163,7 +163,8 @@ function checkSources(sources: ReadSource[], builtInNames: string[]): ReadSource
     const name = column.name.trim()
     const place = (message: UploadMessage) => (name ? { ...message, column: name } : message)
     const problem = nameProblem(name)
-    const errors = [...(problem ? [{ text: problem }] : []), ...(column.problem ? [column.problem] : [])]
+    const ofName = problem ? { text: problem } : null
+    const errors = [ofName, column.problem, column.levelProblem].filter((m) => m !== null)
     return { ...column, errors: errors.map(place), warnings: column.remarks.map(place) }
   }
   return sources.map((source) => {
@@ -202,11 +203,18 @@ function compareDates(sources: ReadSource[]): Pick<UploadDraft, 'errors' | 'warn
 
 /** The draft with these sources, checked afresh. Renaming leaves the dates alone, so they needn't be compared again. */
 function withSources(draft: UploadDraft, sources: ReadSource[], { datesChanged = true } = {}): UploadDraft {
-  const checked = checkSources(sources, draft.builtInNames)
+  const checked = checkSources(sources, draft.takenNames)
   const { errors, warnings, overlap } = datesChanged ? compareDates(checked) : draft
   const columns = columnsOf(checked)
   const isBlocked = [{ errors }, ...checked, ...columns].some((part) => part.errors.length > 0)
   return { ...draft, sources: checked, errors, warnings, overlap, canSubmit: columns.some(isIncluded) && !isBlocked }
+}
+
+/** The draft checked against the names that are taken now; the draft itself when they haven't changed. */
+export function withTakenNames(draft: UploadDraft, takenNames: string[]): UploadDraft {
+  const isSame =
+    takenNames.length === draft.takenNames.length && takenNames.every((name, i) => name === draft.takenNames[i])
+  return isSame ? draft : withSources({ ...draft, takenNames }, sourcesOf(draft), { datesChanged: false })
 }
 
 /** Gives new columns their starting roles, guessed from their names, leaving the earlier columns' roles in place. */

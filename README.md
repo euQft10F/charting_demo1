@@ -1,6 +1,6 @@
 # Performance Charting demo
 
-A prototype dashboard comparing one to five Strategies against a Benchmark over a chosen Window, using synthetic Index data. You can also upload Indices of your own, though for now the charts don't use them. Domain terms are defined in [GLOSSARY.md](GLOSSARY.md); the full spec is GitHub issue #1.
+A prototype dashboard comparing one to five Strategies against a Benchmark over a chosen Window, using synthetic Index data. You can also upload Indices of your own and chart them beside the synthetic ones. Domain terms are defined in [GLOSSARY.md](GLOSSARY.md); the full spec is GitHub issue #1.
 
 - `backend/`: FastAPI (Python 3.14, uv). Generates the synthetic Indices in memory at startup and serves the analytics.
 - `frontend/`: React 19 + TypeScript + Vite + shadcn/ui. Lightweight Charts draws the time-series charts and Apache ECharts the bar charts; why is in [docs/adr/0001-lightweight-charts-for-time-series-echarts-for-bars.md](docs/adr/0001-lightweight-charts-for-time-series-echarts-for-bars.md). The Vite dev server proxies `/api` to the backend.
@@ -29,7 +29,9 @@ Then open http://localhost:5173.
 
 The last card on the page takes CSV files or a table pasted from Excel, with dates in the first column and one Index in each other column. Dates can be in numbers or with an English month name, such as `2024-01-02`, `02/01/2024`, `02-Jan-24` or `Jan 2, 2024`. Name the columns, pick which is the Benchmark and which are Strategies, and submit. Files to try are in `frontend/public/samples/`.
 
-Submitting is a mock for now: nothing is sent to the backend. `frontend/src/lib/submit-upload.ts` is the function to replace.
+Submitting stores the Indices in the backend, and every chart then offers them as a Benchmark or a Strategy. Levels must be above 0, and no name can be one that a built-in Index or an earlier upload of yours has. Each chart compares its selected Indices only on the dates they all share.
+
+Uploads are private to your browser, which an anonymous cookie identifies; there are no accounts. **They are kept in the backend's memory, so they are lost when it restarts**, which `--reload` does on every change to the backend's code. For the same reason the backend must run as a single process. Why: [docs/adr/0002-uploads-in-memory-per-owner-compared-on-shared-days.md](docs/adr/0002-uploads-in-memory-per-owner-compared-on-shared-days.md).
 
 ## Checks
 

@@ -12,12 +12,14 @@ interface SubmitFooterProps {
   status: UploadStatus
   /** Files are being read. */
   isReading: boolean
+  /** Why the last submission failed, or null. */
+  submitError: string | null
   onLoadSample: () => void
   onSubmit: () => void
 }
 
 /** The card's footer: sample data to try, Submit, and beside them everything that still blocks it. */
-export function SubmitFooter({ draft, status, isReading, onLoadSample, onSubmit }: SubmitFooterProps) {
+export function SubmitFooter({ draft, status, isReading, submitError, onLoadSample, onSubmit }: SubmitFooterProps) {
   const reasonsId = useId()
   const isSubmitting = status === 'submitting'
   // Already announced beside the source or column they belong to, so only listed here.
@@ -31,6 +33,10 @@ export function SubmitFooter({ draft, status, isReading, onLoadSample, onSubmit 
   return (
     <CardFooter className="flex-wrap justify-between gap-3">
       <div id={reasonsId} className="min-w-0 flex-1 basis-64 text-sm">
+        <UploadMessages
+          tone="error"
+          messages={submitError ? [{ text: `Could not submit: ${submitError}` }] : []}
+        />
         {isReading ? (
           <p className="text-muted-foreground">Reading files…</p>
         ) : draft.sources.length === 0 ? (

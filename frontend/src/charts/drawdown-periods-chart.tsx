@@ -10,7 +10,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
+import { levelPriceFormat, lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
 import { StrategySeries } from '@/charts/strategy-series'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
@@ -115,11 +115,12 @@ export function DrawdownPeriodsChart({
   }, [axisSide])
 
   useEffect(() => {
-    handles.current!.benchmark.setData(toData(dates, benchmark))
-  }, [dates, benchmark])
-  useEffect(() => {
-    handles.current!.strategies.sync(dates, strategies, axisSide)
-  }, [dates, strategies, axisSide])
+    const h = handles.current!
+    const priceFormat = levelPriceFormat([benchmark, ...strategies.map((s) => s.values)])
+    h.benchmark.applyOptions({ priceFormat })
+    h.benchmark.setData(toData(dates, benchmark))
+    h.strategies.sync(dates, strategies, axisSide, priceFormat)
+  }, [dates, benchmark, strategies, axisSide])
   useEffect(() => {
     handles.current!.bands.setPeriods(periods)
   }, [periods])

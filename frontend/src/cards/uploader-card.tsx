@@ -15,13 +15,13 @@ import { useUploadDraft } from '@/hooks/use-upload-draft'
 import { toUploadedIndices } from '@/lib/upload-draft'
 
 interface UploaderCardProps {
-  /** Names an upload may not reuse. */
-  builtInNames: string[]
+  /** Names an upload may not reuse: those of every Index there is. */
+  takenNames: string[]
 }
 
 /** Uploading Indices of one's own: adding data, the sources and the columns, all visible at once. */
-export function UploaderCard({ builtInNames }: UploaderCardProps) {
-  const upload = useUploadDraft(builtInNames)
+export function UploaderCard({ takenNames }: UploaderCardProps) {
+  const upload = useUploadDraft(takenNames)
   const { draft, status, isReading } = upload
   const isEditing = status === 'editing'
   const content = useRef<HTMLFieldSetElement>(null)
@@ -96,8 +96,9 @@ export function UploaderCard({ builtInNames }: UploaderCardProps) {
             draft={draft}
             status={status}
             isReading={isReading}
+            submitError={upload.submitError}
             onLoadSample={() => void upload.loadSample()}
-            onSubmit={() => void upload.submit()}
+            onSubmit={upload.submit}
           />
         </>
       )}
