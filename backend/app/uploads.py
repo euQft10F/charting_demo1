@@ -46,6 +46,20 @@ class UploadStore:
                 raise NameTaken(clashes)
             self._by_owner[owner] = owned | new
 
+    def delete(self, owner: str, name: str) -> bool:
+        """Removes the Owner's Index of exactly this name; False when they have none."""
+        with self._lock:
+            owned = self._by_owner.get(owner, {})
+            if name not in owned:
+                return False
+            # Replaced, not changed, as `get` may have handed it out.
+            rest = {n: levels for n, levels in owned.items() if n != name}
+            if rest:
+                self._by_owner[owner] = rest
+            else:
+                del self._by_owner[owner]
+            return True
+
 
 @cache
 def get_upload_store() -> UploadStore:

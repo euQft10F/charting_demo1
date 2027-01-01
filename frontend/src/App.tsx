@@ -42,7 +42,7 @@ export default function App() {
             <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
             <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
             <UploaderCard
-              takenNames={indices.data.indices.map((i) => i.name)}
+              indices={indices.data.indices}
               // Copied, so that showing the same upload again applies it again.
               onShowInCharts={(upload) => setShownUpload([...upload])}
             />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { StrategySlots } from '@/lib/strategies'
-import { applyUpload, type WindowSelection } from '@/lib/window-selection'
+import { applyUpload, repairSelection, type WindowSelection } from '@/lib/window-selection'
 
 const slots = (...names: (string | null)[]): StrategySlots => Array.from({ length: 5 }, (_, i) => names[i] ?? null)
 
@@ -76,5 +76,72 @@ describe('applyUpload', () => {
   it('returns a Custom Window to 1Y', () => {
     const custom = { ...card, window: { preset: 'Custom' as const, start: '2024-01-02', end: '2024-02-01' } }
     expect(applyUpload(custom, [strategy('One')]).window.preset).toBe('1Y')
+  })
+})
+
+describe('repairSelection', () => {
+  const indices = ['Alpha Equity', 'Gamma Momentum', 'A', 'B', 'C'].map((name) => ({
+    name,
+    start: '2020-01-01',
+    end: '2024-12-31',
+  }))
+
+  it('leaves a selection of Indices that all exist as it is', () => {
+    const valid = selection('A', slots('B', 'C'))
+    expect(repairSelection(valid, indices)).toBe(valid)
+    const withoutBenchmark = selection('', slots('B'))
+    expect(repairSelection(withoutBenchmark, indices)).toBe(withoutBenchmark)
+  })
+
+  it('drops a missing Strategy, and the others keep their slots and so their colours', () => {
+    expect(repairSelection(selection('A', slots('B', 'Gone', 'C')), indices)).toMatchObject({
+      benchmark: 'A',
+      strategies: slots('B', null, 'C'),
+    })
+  })
+
+  it('puts the default Benchmark in place of a missing one', () => {
+    expect(repairSelection(selection('Gone', slots('B')), indices)).toMatchObject({
+      benchmark: 'Alpha Equity',
+      strategies: slots('B'),
+    })
+  })
+
+  it('brings back the default Strategy when none is left', () => {
+    expect(repairSelection(selection('A', slots(null, 'Gone')), indices)).toMatchObject({
+      benchmark: 'A',
+      strategies: slots('Gamma Momentum'),
+    })
+    expect(repairSelection(selection('', slots('Gone')), indices)).toMatchObject({
+      benchmark: '',
+      strategies: slots('Gamma Momentum'),
+    })
+  })
+
+  it('never makes the default Benchmark a Strategy as well', () => {
+    expect(repairSelection(selection('Gone', slots('Alpha Equity', 'B')), indices)).toMatchObject({
+      benchmark: 'Alpha Equity',
+      strategies: slots(null, 'B'),
+    })
+    expect(repairSelection(selection('Gone', slots('Alpha Equity')), indices)).toMatchObject({
+      benchmark: 'Alpha Equity',
+      strategies: slots('Gamma Momentum'),
+    })
+  })
+
+  it('makes the default Benchmark the Strategy when the default Strategy is the Benchmark', () => {
+    expect(repairSelection(selection('Gamma Momentum', slots('Gone')), indices)).toMatchObject({
+      benchmark: 'Gamma Momentum',
+      strategies: slots('Alpha Equity'),
+    })
+  })
+
+  it('takes on typed Custom dates that the repaired selection allows', () => {
+    const custom: WindowSelection = {
+      ...selection('A', slots('B', 'Gone')),
+      window: { preset: 'Custom', start: '2024-01-02', end: '2024-02-01' },
+      typed: { start: '2021-01-04', end: '2021-02-01' },
+    }
+    expect(repairSelection(custom, indices).window).toEqual({ preset: 'Custom', ...custom.typed })
   })
 })

@@ -9,14 +9,17 @@ import type { UploadedIndex } from '@/lib/upload-draft'
 
 interface SuccessSummaryProps {
   indices: UploadedIndex[]
-  /** Puts them into their roles in every chart. */
+  /** The names of the Indices there are now; one deleted since can't be shown. */
+  listedNames: string[]
+  /** Puts those still there into their roles in every chart. */
   onShowInCharts: (indices: UploadedIndex[]) => void
   /** Starts again with an empty card. */
   onUploadMore: () => void
 }
 
 /** What was stored, after submitting. Takes the focus, as the button that had it is gone. */
-export function SuccessSummary({ indices, onShowInCharts, onUploadMore }: SuccessSummaryProps) {
+export function SuccessSummary({ indices, listedNames, onShowInCharts, onUploadMore }: SuccessSummaryProps) {
+  const showable = indices.filter((i) => listedNames.includes(i.name))
   const heading = useRef<HTMLHeadingElement>(null)
   // The charts are further up the page, so say that pressing the button did something.
   const [isShown, setShown] = useState(false)
@@ -59,8 +62,9 @@ export function SuccessSummary({ indices, onShowInCharts, onUploadMore }: Succes
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
+          disabled={showable.length === 0}
           onClick={() => {
-            onShowInCharts(indices)
+            onShowInCharts(showable)
             setShown(true)
           }}
         >

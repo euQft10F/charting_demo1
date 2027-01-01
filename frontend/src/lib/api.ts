@@ -77,15 +77,28 @@ export type DrawdownPeriod = DrawdownPeriodsResponse['periods'][number]
 
 const UNREACHABLE = 'Could not reach the backend. Check your connection and try again.'
 
-/** The response's body, or an error saying why the backend refused. */
+/** The backend has no Index of a name asked for, so the list of Indices here is out of date. */
+export class UnknownIndexError extends Error {}
+
+/** The response, or an error saying why the backend refused. */
+async function accepted(res: Response): Promise<Response> {
+  if (res.ok) return res
+  const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
+  // The backend answers 404 only for an Index that it doesn't have.
+  if (typeof detail === 'string') throw new (res.status === 404 ? UnknownIndexError : Error)(detail)
+  // A proxy in front of the backend, such as the dev server's, answers for it when it is down.
+  throw new Error([502, 503, 504].includes(res.status) ? UNREACHABLE : `Request failed (${res.status})`)
+}
+
 async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
-  if (!res.ok) {
-    const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
-    if (typeof detail === 'string') throw new Error(detail)
-    // A proxy in front of the backend, such as the dev server's, answers for it when it is down.
-    throw new Error([502, 503, 504].includes(res.status) ? UNREACHABLE : `Request failed (${res.status})`)
-  }
-  return schema.parse(await res.json())
+  return schema.parse(await (await accepted(res)).json())
+}
+
+/** A request that changes something: a failed connection gets a message to show. */
+function send(path: string, init: RequestInit): Promise<Response> {
+  return fetch(path, init).catch(() => {
+    throw new Error(UNREACHABLE)
+  })
 }
 
 async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
@@ -112,14 +125,18 @@ export async function uploadIndices(indices: UploadedIndex[]): Promise<IndicesRe
       values: levels.map((l) => l.value),
     })),
   }
-  const res = await fetch('/api/indices', {
+  const res = await send('/api/indices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }).catch(() => {
-    throw new Error(UNREACHABLE)
   })
   return readJson(res, indicesResponseSchema)
+}
+
+/** Deletes one of the uploaded Indices. */
+export async function deleteIndex(name: string): Promise<void> {
+  // A query parameter, as the name may hold a `/`.
+  await accepted(await send(`/api/indices?${new URLSearchParams({ name })}`, { method: 'DELETE' }))
 }
 
 export function fetchLevels(names: string[], signal: AbortSignal): Promise<LevelsResponse> {

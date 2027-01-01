@@ -8,23 +8,26 @@ import { PasteBox } from '@/components/upload/paste-box'
 import { SourceRow } from '@/components/upload/source-row'
 import { SubmitFooter } from '@/components/upload/submit-footer'
 import { SuccessSummary } from '@/components/upload/success-summary'
+import { UploadList } from '@/components/upload/upload-list'
 import { UploadMessages } from '@/components/upload/upload-messages'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useFileDrop } from '@/hooks/use-file-drop'
 import { useUploadDraft } from '@/hooks/use-upload-draft'
+import type { IndexInfo } from '@/lib/api'
 import { toUploadedIndices } from '@/lib/upload-draft'
 import type { UploadRoles } from '@/lib/window-selection'
 
 interface UploaderCardProps {
-  /** Names an upload may not reuse: those of every Index there is. */
-  takenNames: string[]
+  /** Every Index there is; an upload may not reuse their names. */
+  indices: IndexInfo[]
   /** Puts an upload's Indices into their roles in every chart. */
   onShowInCharts: (upload: UploadRoles) => void
 }
 
 /** Uploading Indices of one's own: adding data, the sources and the columns, all visible at once. */
-export function UploaderCard({ takenNames, onShowInCharts }: UploaderCardProps) {
-  const upload = useUploadDraft(takenNames)
+export function UploaderCard({ indices, onShowInCharts }: UploaderCardProps) {
+  const names = indices.map((i) => i.name)
+  const upload = useUploadDraft(names)
   const { draft, status, isReading } = upload
   const isEditing = status === 'editing'
   const content = useRef<HTMLFieldSetElement>(null)
@@ -50,10 +53,14 @@ export function UploaderCard({ takenNames, onShowInCharts }: UploaderCardProps) 
           in the first column.
         </CardDescription>
       </CardHeader>
+      <CardContent>
+        <UploadList uploads={indices.filter((i) => i.uploaded)} />
+      </CardContent>
       {status === 'submitted' ? (
         <CardContent>
           <SuccessSummary
             indices={toUploadedIndices(draft)}
+            listedNames={names}
             onShowInCharts={onShowInCharts}
             onUploadMore={() => refocus(upload.reset)}
           />

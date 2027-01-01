@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 import pandas as pd
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -25,7 +25,7 @@ from app.schemas import (
     Series,
     UploadRequest,
 )
-from app.uploads import NameTaken, UploadStore, get_upload_store
+from app.uploads import NameTaken, UploadStore, get_upload_store, quoted
 
 
 @asynccontextmanager
@@ -123,6 +123,14 @@ def upload_indices(
     return IndicesResponse(
         indices=[entry(name, levels, uploaded=True) for name, levels in new.items()]
     )
+
+
+@app.delete("/api/indices", status_code=204)
+def delete_index(name: str, owner: Owner, store: Store) -> None:
+    """Only an upload of the Owner's can be deleted. The name is a query parameter, as it may
+    hold a `/`."""
+    if not store.delete(owner, name):
+        raise HTTPException(404, f"You have no uploaded Index named {quoted([name])}.")
 
 
 @app.get("/api/drawdown-periods")

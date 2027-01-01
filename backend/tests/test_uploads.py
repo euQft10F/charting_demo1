@@ -204,3 +204,39 @@ def test_a_name_that_cannot_be_sent_back_is_rejected_and_not_stored(client: Test
     assert res.status_code == 422, res.text
     assert res.json() == {"detail": "An Index’s name has characters that can’t be stored."}
     assert names(client) == BUILT_IN
+
+
+def delete(client: TestClient, name: str) -> Response:
+    return client.delete("/api/indices", params={"name": name})
+
+
+def test_a_deleted_upload_is_gone_and_its_name_is_free(client: TestClient) -> None:
+    upload(client, index("Fund"), index("Other"))
+
+    res = delete(client, "Fund")
+
+    assert res.status_code == 204, res.text
+    assert names(client) == [*BUILT_IN, "Other"]
+    assert client.get("/api/levels", params={"names": "Fund"}).status_code == 404
+    assert upload(client, index("Fund", values=[7, 8, 9])).status_code == 201
+    body = client.get("/api/levels", params={"names": "Fund"}).json()
+    assert body["series"][0]["values"] == [7, 8, 9]
+
+
+@pytest.mark.parametrize("name", ["S&P 500 / TR", "50% #1?", "a+b=c"])
+def test_a_name_with_url_characters_can_be_deleted(client: TestClient, name: str) -> None:
+    upload(client, index(name))
+
+    assert delete(client, name).status_code == 204
+    assert names(client) == BUILT_IN
+
+
+def test_only_your_own_uploads_can_be_deleted(dataset: pd.DataFrame, client_for: ClientFor) -> None:
+    mine, theirs = client_for(dataset), client_for(dataset)
+    upload(mine, index("Mine"))
+
+    for client, name in [(theirs, "Mine"), (mine, "Index A"), (mine, "Nope")]:
+        res = delete(client, name)
+        assert res.status_code == 404
+        assert res.json() == {"detail": f"You have no uploaded Index named “{name}”."}
+    assert names(mine) == [*BUILT_IN, "Mine"]

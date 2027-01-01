@@ -31,6 +31,8 @@ The last card on the page takes CSV files or a table pasted from Excel, with dat
 
 Submitting stores the Indices in the backend, and every chart then offers them as a Benchmark or a Strategy. The charts don't change until you press **Show in charts**, which puts the upload into all five in the roles you picked. Levels must be above 0, and no name can be one that a built-in Index or an earlier upload of yours has. Each chart compares its selected Indices only on the dates they all share.
 
+The uploader card lists your uploads with their dates, and each can be deleted, which frees its name. A chart that was using a deleted Index falls back to a valid selection.
+
 Uploads are private to your browser, which an anonymous cookie identifies; there are no accounts. **They are kept in the backend's memory, so they are lost when it restarts**, which `--reload` does on every change to the backend's code. For the same reason the backend must run as a single process. Why: [docs/adr/0002-uploads-in-memory-per-owner-compared-on-shared-days.md](docs/adr/0002-uploads-in-memory-per-owner-compared-on-shared-days.md).
 
 ## Checks

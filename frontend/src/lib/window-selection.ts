@@ -18,11 +18,13 @@ import {
   resolveWindow,
   withTypedDates,
   type DateRange,
+  type IndexDates,
   type WindowChoice,
 } from '@/lib/window'
 
 const DEFAULT_BENCHMARK = 'Alpha Equity'
-const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array(MAX_STRATEGIES).fill(null), 'Gamma Momentum')
+const DEFAULT_STRATEGY = 'Gamma Momentum'
+const DEFAULT_STRATEGIES: StrategySlots = addStrategy(Array(MAX_STRATEGIES).fill(null), DEFAULT_STRATEGY)
 
 /** What a chart card's controls choose: a Benchmark (empty for None), its Strategies and the Window. */
 export interface WindowSelection extends IndexSelection {
@@ -61,6 +63,32 @@ export function applyUpload(selection: WindowSelection, upload: UploadRoles): Wi
   }
 }
 
+/** The selection with its Window taking on the typed dates, if the selected Indices allow them. */
+function withUsableDates(selection: WindowSelection, indices: IndexDates[]): WindowSelection {
+  const available = availableRange(indices, selectedNames(selection))
+  return { ...selection, window: withTypedDates(selection.window, selection.typed, available) }
+}
+
+/**
+ * The selection without the Indices that are no longer listed; the selection itself when all of them
+ * still are. The other Strategies keep their slots. A missing Benchmark becomes the default one, and
+ * when no Strategy is left the default one returns. The Benchmark is never also a Strategy.
+ */
+export function repairSelection(selection: WindowSelection, indices: IndexDates[]): WindowSelection {
+  const listed = new Set(indices.map((i) => i.name))
+  // Neither a free slot nor "" for no Benchmark is a missing Index.
+  const isMissing = (name: string | null) => !!name && !listed.has(name)
+  if (!isMissing(selection.benchmark) && !selection.strategies.some(isMissing)) return selection
+
+  const benchmark = isMissing(selection.benchmark) ? DEFAULT_BENCHMARK : selection.benchmark
+  let strategies = selection.strategies.map((s) => (isMissing(s) || s === benchmark ? null : s))
+  if (strategies.every((s) => s === null)) {
+    // The default Benchmark steps in where the default Strategy is the Benchmark.
+    strategies = addStrategy(strategies, benchmark === DEFAULT_STRATEGY ? DEFAULT_BENCHMARK : DEFAULT_STRATEGY)
+  }
+  return withUsableDates({ ...selection, benchmark, strategies }, indices)
+}
+
 /**
  * The Benchmark, Strategies and Window a chart card shows, which its controls only ever set to a
  * valid selection: the selection and its setter, and from it the Benchmark, the Strategies (and their
@@ -79,11 +107,13 @@ export function useWindowSelection(indices: IndexInfo[], shownUpload: UploadRole
     setApplied(shownUpload)
     if (shownUpload) setState((current) => applyUpload(current, shownUpload))
   }
-  /** Sets the selection, its Window taking on the typed dates if the selected Indices allow them. */
-  const setSelection = (next: WindowSelection) => {
-    const available = availableRange(indices, selectedNames(next))
-    setState({ ...next, window: withTypedDates(next.window, next.typed, available) })
+  // The list of Indices the selection was last checked against: it changes on uploading and deleting.
+  const [checked, setChecked] = useState(indices)
+  if (indices !== checked) {
+    setChecked(indices)
+    setState((current) => repairSelection(current, indices))
   }
+  const setSelection = (next: WindowSelection) => setState(withUsableDates(next, indices))
   const strategies = selectedStrategies(selection.strategies)
   const strategyNames = strategies.map((s) => s.name)
   const range = resolveWindow(selection.window, listedSpan(indices, selectedNames(selection)))

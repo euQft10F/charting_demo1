@@ -1,14 +1,26 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  QueryCache,
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryFilters,
+} from '@tanstack/react-query'
 
 import {
+  deleteIndex,
   fetchDrawdownPerformance,
   fetchDrawdownPeriods,
   fetchDrawdowns,
   fetchIndices,
   fetchLevels,
   fetchPerformanceBuckets,
+  UnknownIndexError,
   uploadIndices,
   type IndexInfo,
+  type IndicesResponse,
   type LevelsResponse,
   type PerformanceBucketsRequest,
 } from '@/lib/api'
@@ -16,31 +28,101 @@ import { rebase } from '@/lib/comparison'
 import { withSlots, type SlottedStrategy } from '@/lib/strategies'
 import { cutToWindow, type DateRange, type IndexLevels, type WindowChoice } from '@/lib/window'
 
+// A chart's query key is its kind, then the names of the Indices its data is of, then the rest.
+
+/** The chart data that holds any of the named Indices. */
+function chartDataOf(names: string[]): QueryFilters {
+  return {
+    predicate: ({ queryKey: [, held] }) => Array.isArray(held) && held.some((name) => names.includes(name)),
+  }
+}
+
+/**
+ * The app's query client. Nothing is refetched once loaded: the data doesn't change, except that
+ * uploading and deleting change the list of Indices, which then is reloaded. It is reloaded too when a
+ * chart finds that an Index is unknown, as after a restart of the backend.
+ */
+export function createQueryClient(): QueryClient {
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        if (error instanceof UnknownIndexError) void client.invalidateQueries({ queryKey: indicesQuery.queryKey })
+      },
+    }),
+    defaultOptions: {
+      queries: {
+        staleTime: Infinity,
+        // Asking again for an unknown Index gets the same answer.
+        retry: (failures, error) => failures < 1 && !(error instanceof UnknownIndexError),
+      },
+    },
+  })
+  return client
+}
+
 /** Performance Bucket means for a Benchmark, its Strategies and a resolved Window; computed by the backend. */
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
   return useQuery({
-    queryKey: ['performance-buckets', request],
+    queryKey: ['performance-buckets', [request.benchmark, ...request.strategies], request],
     queryFn: ({ signal }) => fetchPerformanceBuckets(request, signal),
     placeholderData: keepPreviousData,
   })
 }
 
+/**
+ * The list of Indices. Chart data of one that has left the list is dropped, as its name can be used
+ * again for other data.
+ */
+export const indicesQuery = queryOptions({
+  queryKey: ['indices'],
+  queryFn: async ({ signal, client }) => {
+    const previous = client.getQueryData<IndicesResponse>(['indices'])
+    const next = await fetchIndices(signal)
+    const listed = new Set(next.indices.map((i) => i.name))
+    const gone = previous?.indices.map((i) => i.name).filter((name) => !listed.has(name))
+    if (gone?.length) client.removeQueries(chartDataOf(gone))
+    return next
+  },
+})
+
 export function useIndices() {
-  return useQuery({ queryKey: ['indices'], queryFn: ({ signal }) => fetchIndices(signal) })
+  return useQuery(indicesQuery)
+}
+
+function useReloadIndices() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: indicesQuery.queryKey })
 }
 
 /** Uploads Indices; the list of Indices is reloaded whether the backend takes them or not. */
 export function useUploadIndices() {
   const queryClient = useQueryClient()
-  const reloadIndices = () => queryClient.invalidateQueries({ queryKey: ['indices'] })
+  const reloadIndices = useReloadIndices()
   return useMutation({
     mutationFn: uploadIndices,
     // Fail at once without a connection, rather than wait for one.
     networkMode: 'always',
-    // The new Indices are on offer everywhere by the time the upload counts as done.
-    onSuccess: reloadIndices,
+    onSuccess: ({ indices }) => {
+      // Any data held under these names is of an Index since lost, unnoticed, such as in a restart.
+      void queryClient.resetQueries(chartDataOf(indices.map((i) => i.name)))
+      // The new Indices are on offer everywhere by the time the upload counts as done.
+      return reloadIndices()
+    },
     // A name may have been rejected as taken elsewhere, such as in another tab. Not awaited, so that
     // the failure shows at once.
+    onError: () => void reloadIndices(),
+  })
+}
+
+/** Deletes an upload; the list of Indices is reloaded whether or not that succeeds. */
+export function useDeleteIndex() {
+  const reloadIndices = useReloadIndices()
+  return useMutation({
+    mutationFn: deleteIndex,
+    networkMode: 'always',
+    // The Index is off the list by the time the deletion counts as done.
+    onSuccess: reloadIndices,
+    // It may be gone already, which the list should show.
     onError: () => void reloadIndices(),
   })
 }
@@ -50,16 +132,19 @@ function toIndexLevels({ dates, series: [benchmark, ...strategies] }: LevelsResp
   return { dates, benchmark, strategies }
 }
 
+/** The Levels of the named Indices, the Benchmark first. */
+export function levelsQuery(names: string[]) {
+  return queryOptions({ queryKey: ['levels', names], queryFn: ({ signal }) => fetchLevels(names, signal) })
+}
+
 /**
  * The Levels of the Benchmark and Strategies on all their Shared Days; Windows are sliced in the
  * browser. While a newly selected Index loads, `data` is still the previous selection's
  * (`isPlaceholderData`).
  */
 function useLevels(benchmark: string, strategies: string[]) {
-  const names = [benchmark, ...strategies]
   return useQuery({
-    queryKey: ['levels', names],
-    queryFn: ({ signal }) => fetchLevels(names, signal),
+    ...levelsQuery([benchmark, ...strategies]),
     select: toIndexLevels,
     placeholderData: keepPreviousData,
   })
@@ -95,7 +180,7 @@ export function useWindowLevels(
 /** Drawdowns of the Benchmark and Strategies over a Window; the backend calculates them. */
 export function useDrawdowns(benchmark: string, strategies: string[], range: DateRange) {
   return useQuery({
-    queryKey: ['drawdowns', benchmark, strategies, range.start, range.end],
+    queryKey: ['drawdowns', [benchmark, ...strategies], range.start, range.end],
     queryFn: ({ signal }) => fetchDrawdowns(benchmark, strategies, range, signal),
     placeholderData: keepPreviousData,
   })
@@ -108,7 +193,7 @@ export function useDrawdowns(benchmark: string, strategies: string[], range: Dat
  */
 export function useDrawdownPeriods(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-periods', benchmark, strategies, range.start, range.end, n],
+    queryKey: ['drawdown-periods', [benchmark, ...strategies], range.start, range.end, n],
     queryFn: ({ signal }) => fetchDrawdownPeriods(benchmark, strategies, range, n, signal),
   })
 }
@@ -116,7 +201,7 @@ export function useDrawdownPeriods(benchmark: string, strategies: string[], rang
 /** Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; the backend calculates them. */
 export function useDrawdownPerformance(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-performance', benchmark, strategies, range.start, range.end, n],
+    queryKey: ['drawdown-performance', [benchmark, ...strategies], range.start, range.end, n],
     queryFn: ({ signal }) => fetchDrawdownPerformance(benchmark, strategies, range, n, signal),
     placeholderData: keepPreviousData,
   })
