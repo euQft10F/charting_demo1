@@ -29,7 +29,7 @@ Then open http://localhost:5173.
 
 The last card on the page takes CSV files or a table pasted from Excel, with dates in the first column and one Index in each other column. Dates can be in numbers or with an English month name, such as `2024-01-02`, `02/01/2024`, `02-Jan-24` or `Jan 2, 2024`. Name the columns, pick which is the Benchmark and which are Strategies, and submit. Files to try are in `frontend/public/samples/`.
 
-Submitting stores the Indices in the backend, and every chart then offers them as a Benchmark or a Strategy. Levels must be above 0, and no name can be one that a built-in Index or an earlier upload of yours has. Each chart compares its selected Indices only on the dates they all share.
+Submitting stores the Indices in the backend, and every chart then offers them as a Benchmark or a Strategy. The charts don't change until you press **Show in charts**, which puts the upload into all five in the roles you picked. Levels must be above 0, and no name can be one that a built-in Index or an earlier upload of yours has. Each chart compares its selected Indices only on the dates they all share.
 
 Uploads are private to your browser, which an anonymous cookie identifies; there are no accounts. **They are kept in the backend's memory, so they are lost when it restarts**, which `--reload` does on every change to the backend's code. For the same reason the backend must run as a single process. Why: [docs/adr/0002-uploads-in-memory-per-owner-compared-on-shared-days.md](docs/adr/0002-uploads-in-memory-per-owner-compared-on-shared-days.md).
 

@@ -7,8 +7,8 @@ import { useWindowSelection } from '@/lib/window-selection'
 import { useDrawdowns } from '@/lib/queries'
 import { withSlots } from '@/lib/strategies'
 
-export function DrawdownCard({ indices, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices)
+export function DrawdownCard({ indices, axisSide, shownUpload }: CardProps) {
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
   const drawdowns = useDrawdowns(benchmark, strategyNames, range)
   const data = drawdowns.data
   const lines = data && withSlots(strategies, data.strategies)

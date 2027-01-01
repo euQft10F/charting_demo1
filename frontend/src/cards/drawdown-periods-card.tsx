@@ -11,8 +11,8 @@ import { periodsToShade } from '@/lib/drawdown-periods'
 import { useDrawdownPeriods, useWindowLevels } from '@/lib/queries'
 import { useWindowSelection } from '@/lib/window-selection'
 
-export function DrawdownPeriodsCard({ indices, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices)
+export function DrawdownPeriodsCard({ indices, axisSide, shownUpload }: CardProps) {
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
   const [rebased, setRebased] = useState(true)
 

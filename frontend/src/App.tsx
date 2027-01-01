@@ -9,11 +9,13 @@ import { UploaderCard } from '@/cards/uploader-card'
 import { Spinner } from '@/components/ui/spinner'
 import { DEFAULT_AXIS_SIDE, type AxisSide } from '@/lib/axis-side'
 import { useIndices } from '@/lib/queries'
+import type { UploadRoles } from '@/lib/window-selection'
 
 export default function App() {
   const indices = useIndices()
   // One Axis Side for every chart; not persisted, so it resets on reload.
   const [axisSide, setAxisSide] = useState<AxisSide>(DEFAULT_AXIS_SIDE)
+  const [shownUpload, setShownUpload] = useState<UploadRoles | null>(null)
 
   return (
     <div className="min-h-svh">
@@ -29,12 +31,21 @@ export default function App() {
         {/* A failed reload keeps the page, and with it any upload still being put together. */}
         {indices.data ? (
           <>
-            <ComparisonCard indices={indices.data.indices} axisSide={axisSide} onAxisSideChange={setAxisSide} />
-            <DrawdownCard indices={indices.data.indices} axisSide={axisSide} />
-            <DrawdownPeriodsCard indices={indices.data.indices} axisSide={axisSide} />
-            <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} />
-            <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} />
-            <UploaderCard takenNames={indices.data.indices.map((i) => i.name)} />
+            <ComparisonCard
+              indices={indices.data.indices}
+              axisSide={axisSide}
+              shownUpload={shownUpload}
+              onAxisSideChange={setAxisSide}
+            />
+            <DrawdownCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
+            <DrawdownPeriodsCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
+            <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
+            <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
+            <UploaderCard
+              takenNames={indices.data.indices.map((i) => i.name)}
+              // Copied, so that showing the same upload again applies it again.
+              onShowInCharts={(upload) => setShownUpload([...upload])}
+            />
           </>
         ) : indices.isError ? (
           <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>

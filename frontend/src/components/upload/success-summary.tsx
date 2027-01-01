@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ROLE_LABELS } from '@/components/upload/role-labels'
 import { Badge } from '@/components/ui/badge'
@@ -9,13 +9,17 @@ import type { UploadedIndex } from '@/lib/upload-draft'
 
 interface SuccessSummaryProps {
   indices: UploadedIndex[]
+  /** Puts them into their roles in every chart. */
+  onShowInCharts: (indices: UploadedIndex[]) => void
   /** Starts again with an empty card. */
   onUploadMore: () => void
 }
 
 /** What was stored, after submitting. Takes the focus, as the button that had it is gone. */
-export function SuccessSummary({ indices, onUploadMore }: SuccessSummaryProps) {
+export function SuccessSummary({ indices, onShowInCharts, onUploadMore }: SuccessSummaryProps) {
   const heading = useRef<HTMLHeadingElement>(null)
+  // The charts are further up the page, so say that pressing the button did something.
+  const [isShown, setShown] = useState(false)
   useEffect(() => heading.current?.focus(), [])
 
   return (
@@ -52,9 +56,23 @@ export function SuccessSummary({ indices, onUploadMore }: SuccessSummaryProps) {
           ))}
         </TableBody>
       </Table>
-      <Button type="button" variant="outline" onClick={onUploadMore}>
-        Upload more
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          onClick={() => {
+            onShowInCharts(indices)
+            setShown(true)
+          }}
+        >
+          Show in charts
+        </Button>
+        <Button type="button" variant="outline" onClick={onUploadMore}>
+          Upload more
+        </Button>
+        <p role="status" className="text-sm text-muted-foreground">
+          {isShown && 'Shown in all charts.'}
+        </p>
+      </div>
     </div>
   )
 }

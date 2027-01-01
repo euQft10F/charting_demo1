@@ -17,8 +17,8 @@ interface ComparisonCardProps extends CardProps {
   onAxisSideChange: (side: AxisSide) => void
 }
 
-export function ComparisonCard({ indices, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { selection, setSelection, benchmark, strategies } = useWindowSelection(indices)
+export function ComparisonCard({ indices, axisSide, shownUpload, onAxisSideChange }: ComparisonCardProps) {
+  const { selection, setSelection, benchmark, strategies } = useWindowSelection(indices, shownUpload)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)

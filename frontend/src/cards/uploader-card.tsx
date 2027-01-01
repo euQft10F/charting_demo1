@@ -13,14 +13,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useFileDrop } from '@/hooks/use-file-drop'
 import { useUploadDraft } from '@/hooks/use-upload-draft'
 import { toUploadedIndices } from '@/lib/upload-draft'
+import type { UploadRoles } from '@/lib/window-selection'
 
 interface UploaderCardProps {
   /** Names an upload may not reuse: those of every Index there is. */
   takenNames: string[]
+  /** Puts an upload's Indices into their roles in every chart. */
+  onShowInCharts: (upload: UploadRoles) => void
 }
 
 /** Uploading Indices of one's own: adding data, the sources and the columns, all visible at once. */
-export function UploaderCard({ takenNames }: UploaderCardProps) {
+export function UploaderCard({ takenNames, onShowInCharts }: UploaderCardProps) {
   const upload = useUploadDraft(takenNames)
   const { draft, status, isReading } = upload
   const isEditing = status === 'editing'
@@ -49,7 +52,11 @@ export function UploaderCard({ takenNames }: UploaderCardProps) {
       </CardHeader>
       {status === 'submitted' ? (
         <CardContent>
-          <SuccessSummary indices={toUploadedIndices(draft)} onUploadMore={() => refocus(upload.reset)} />
+          <SuccessSummary
+            indices={toUploadedIndices(draft)}
+            onShowInCharts={onShowInCharts}
+            onUploadMore={() => refocus(upload.reset)}
+          />
         </CardContent>
       ) : (
         <>

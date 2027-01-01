@@ -7,8 +7,8 @@ import { WindowFields } from '@/components/window-fields'
 import { useDrawdownPerformance } from '@/lib/queries'
 import { useWindowSelection } from '@/lib/window-selection'
 
-export function DrawdownPerformanceCard({ indices, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices)
+export function DrawdownPerformanceCard({ indices, axisSide, shownUpload }: CardProps) {
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
 
   const performance = useDrawdownPerformance(benchmark, strategyNames, range, count)

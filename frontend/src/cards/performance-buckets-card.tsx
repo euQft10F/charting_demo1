@@ -9,8 +9,8 @@ import { RETURN_FREQUENCIES, type ReturnFrequency } from '@/lib/api'
 import { usePerformanceBuckets } from '@/lib/queries'
 import { useWindowSelection } from '@/lib/window-selection'
 
-export function PerformanceBucketsCard({ indices, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices)
+export function PerformanceBucketsCard({ indices, axisSide, shownUpload }: CardProps) {
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices, shownUpload)
   const [frequency, setFrequency] = useState<ReturnFrequency>('daily')
 
   const buckets = usePerformanceBuckets({ benchmark, strategies: strategyNames, ...range, frequency })
