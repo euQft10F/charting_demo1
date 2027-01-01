@@ -37,6 +37,12 @@ export class StrategySeries<T extends ValueSeriesType> {
     this.pane = pane
   }
 
+  /** Removes every series drawn; the next `sync` draws fresh ones. */
+  clear() {
+    for (const series of this.drawn.values()) this.chart.removeSeries(series)
+    this.drawn.clear()
+  }
+
   /**
    * Strategies added since the last call get a series and removed ones lose theirs; the others keep
    * theirs. New series are added last, so they draw on top. Every series is styled for its slot, put on

@@ -93,4 +93,21 @@ describe('StrategySeries', () => {
 
     expect(lines[0]).toMatchObject({ type: BaselineSeries, pane: 1, options: { topLineColor: strategyColor(3) } })
   })
+
+  it('removes every line when cleared, and draws fresh ones on the next sync', () => {
+    const { chart, lines, live } = fakeChart()
+    const series = strategyLines(chart)
+    const strategies = [
+      { name: 'A', slot: 0, values: [100, 101] },
+      { name: 'B', slot: 1, values: [100, 102] },
+    ]
+    series.sync(dates, strategies, 'right')
+
+    series.clear()
+    expect(live()).toHaveLength(0)
+
+    series.sync(dates, strategies, 'right')
+    expect(lines).toHaveLength(4)
+    expect(live()).toHaveLength(2)
+  })
 })

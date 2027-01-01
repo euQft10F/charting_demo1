@@ -1,17 +1,8 @@
-import {
-  BaselineSeries,
-  createChart,
-  createTextWatermark,
-  LineSeries,
-  type IChartApi,
-  type ISeriesApi,
-  type ITextWatermarkPluginApi,
-  type Time,
-} from 'lightweight-charts'
+import { createChart, LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
+import { addDifferencePane, DIFFERENCE_PANE, LEVELS_PANE, type DifferencePane } from '@/charts/difference-pane'
 import {
-  fadingAreaOptions,
   lineOptions,
   setLevelScaleMode,
   showSingleAxis,
@@ -22,17 +13,6 @@ import { StrategySeries } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import type { StrategyValues } from '@/lib/strategies'
-
-/** The upper pane holds the Levels, the lower one the Cumulative Differences against the Reference. */
-const LEVELS_PANE = 0
-const DIFFERENCE_PANE = 1
-
-/** The lower pane's series and label, which exist only while the pane is shown. */
-interface DifferencePane {
-  benchmark: ISeriesApi<'Baseline'>
-  strategies: StrategySeries<'Baseline'>
-  label: ITextWatermarkPluginApi<Time>
-}
 
 interface ChartHandles {
   chart: IChartApi
@@ -104,20 +84,12 @@ export function ComparisonChart({
   useEffect(() => {
     const h = handles.current!
     if (!showDifference) return
-    // Kept even while it has no series, so it is always pane DIFFERENCE_PANE.
-    const pane = h.chart.addPane(true)
-    h.chart.panes()[LEVELS_PANE].setStretchFactor(2)
-    pane.setStretchFactor(1)
-    // The Benchmark's area is added first, so the Strategies' draw on top of it.
-    h.difference = {
-      benchmark: h.chart.addSeries(BaselineSeries, fadingAreaOptions(CHART_THEME.benchmark), DIFFERENCE_PANE),
-      strategies: new StrategySeries(h.chart, BaselineSeries, fadingAreaOptions, DIFFERENCE_PANE),
-      label: createTextWatermark(pane, { horzAlign: 'left', vertAlign: 'top' }),
-    }
+    const difference = addDifferencePane(h.chart)
+    h.difference = difference
     return () => {
       // Skipped when the whole chart is being removed.
       if (!handles.current) return
-      h.chart.removePane(DIFFERENCE_PANE)
+      difference.remove()
       h.difference = null
     }
   }, [showDifference])
