@@ -80,12 +80,8 @@ def empty_reason(levels: pd.DataFrame, window: pd.DataFrame) -> EmptyReason:
 
 
 @app.get("/api/indices")
-def list_indices(data: Dataset) -> IndicesResponse:
-    return IndicesResponse(
-        indices=list(data.columns),
-        start=data.index[0].date(),
-        end=data.index[-1].date(),
-    )
+def list_indices(catalogue: Charted) -> IndicesResponse:
+    return IndicesResponse(indices=catalogue.entries())
 
 
 @app.get("/api/drawdown-periods")

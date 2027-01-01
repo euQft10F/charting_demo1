@@ -25,6 +25,11 @@ export interface SlottedStrategy {
   slot: number
 }
 
+/** The names of a selection's Indices: the Benchmark ("" for None), then the Strategies in slot order. */
+export function selectedNames({ benchmark, strategies }: IndexSelection): string[] {
+  return [benchmark, ...selectedStrategies(strategies).map((s) => s.name)]
+}
+
 /** A Strategy's values (Levels, Drawdown, returns, ...), drawn in its slot colour. */
 export type StrategyValues = SlottedStrategy & { values: number[] }
 

@@ -4,10 +4,18 @@ import type { DateRange } from '@/lib/window'
 
 // Mirrors the backend Pydantic models.
 
-export const indicesResponseSchema = z.object({
-  indices: z.array(z.string()),
+const indexInfoSchema = z.object({
+  name: z.string(),
+  /** The first and last dates the Index has a Level. */
   start: z.iso.date(),
   end: z.iso.date(),
+  /** False for a built-in Index. */
+  uploaded: z.boolean(),
+})
+export type IndexInfo = z.infer<typeof indexInfoSchema>
+
+export const indicesResponseSchema = z.object({
+  indices: z.array(indexInfoSchema),
 })
 export type IndicesResponse = z.infer<typeof indicesResponseSchema>
 

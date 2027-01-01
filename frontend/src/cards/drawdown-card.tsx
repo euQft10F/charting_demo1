@@ -7,8 +7,8 @@ import { useWindowSelection } from '@/lib/window-selection'
 import { useDrawdowns } from '@/lib/queries'
 import { withSlots } from '@/lib/strategies'
 
-export function DrawdownCard({ history, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(history)
+export function DrawdownCard({ indices, axisSide }: CardProps) {
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices)
   const drawdowns = useDrawdowns(benchmark, strategyNames, range)
   const data = drawdowns.data
   const lines = data && withSlots(strategies, data.strategies)
@@ -17,7 +17,7 @@ export function DrawdownCard({ history, axisSide }: CardProps) {
     <ChartCard
       title="Drawdown Chart"
       description="Drawdowns of the Benchmark and Strategies over the Window; set the Benchmark to None to show just the Strategies."
-      controls={<WindowFields value={selection} onChange={setSelection} history={history} optionalBenchmark />}
+      controls={<WindowFields value={selection} onChange={setSelection} indices={indices} optionalBenchmark />}
       legend={data && { benchmark: data.benchmark?.name, strategies: lines }}
       isFetching={drawdowns.isFetching}
       error={drawdowns.error}

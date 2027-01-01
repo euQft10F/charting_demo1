@@ -34,12 +34,12 @@ export default function App() {
           <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>
         ) : (
           <>
-            <ComparisonCard history={indices.data} axisSide={axisSide} onAxisSideChange={setAxisSide} />
-            <DrawdownCard history={indices.data} axisSide={axisSide} />
-            <DrawdownPeriodsCard history={indices.data} axisSide={axisSide} />
-            <PerformanceBucketsCard history={indices.data} axisSide={axisSide} />
-            <DrawdownPerformanceCard history={indices.data} axisSide={axisSide} />
-            <UploaderCard builtInNames={indices.data.indices} />
+            <ComparisonCard indices={indices.data.indices} axisSide={axisSide} onAxisSideChange={setAxisSide} />
+            <DrawdownCard indices={indices.data.indices} axisSide={axisSide} />
+            <DrawdownPeriodsCard indices={indices.data.indices} axisSide={axisSide} />
+            <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} />
+            <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} />
+            <UploaderCard builtInNames={indices.data.indices.map((i) => i.name)} />
           </>
         )}
       </main>

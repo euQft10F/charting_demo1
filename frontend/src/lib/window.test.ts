@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
-import { customWindowErrors, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
+import { availableRange, customWindowErrors, listedSpan, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
+
+describe('the dates of a selection', () => {
+  const indices = [
+    { name: 'Long', start: '2019-01-01', end: '2025-06-30' },
+    { name: 'Late', start: '2022-03-01', end: '2025-12-31' },
+    { name: 'Early', start: '2018-05-02', end: '2024-02-28' },
+    { name: 'Gone', start: '2010-01-04', end: '2011-12-30' },
+  ]
+
+  it('runs from the latest start to the earliest end', () => {
+    expect(availableRange(indices, ['Long', 'Late', 'Early'])).toEqual({ start: '2022-03-01', end: '2024-02-28' })
+  })
+
+  it('counts only the Strategies when there is no Benchmark', () => {
+    expect(availableRange(indices, ['', 'Long', 'Late'])).toEqual({ start: '2022-03-01', end: '2025-06-30' })
+  })
+
+  it('is empty when the Indices do not overlap', () => {
+    expect(availableRange(indices, ['Late', 'Gone'])).toBeNull()
+  })
+
+  it('still gives the latest start and earliest end then, for a Window to be resolved against', () => {
+    expect(listedSpan(indices, ['Late', 'Gone'])).toEqual({ start: '2022-03-01', end: '2011-12-30' })
+  })
+})
 
 describe('resolveWindow', () => {
   const available = { start: '2021-06-01', end: '2025-03-31' }
@@ -38,6 +63,11 @@ describe('customWindowErrors', () => {
 
   it('accepts a range inside the available history', () => {
     expect(customWindowErrors({ start: '2021-01-04', end: '2022-01-03' }, available)).toEqual({})
+  })
+
+  it('finds no fault with the dates when there is no available history at all', () => {
+    // The chart says that the selected Indices share no dates instead.
+    expect(customWindowErrors({ start: '2021-01-04', end: '2022-01-03' }, null)).toEqual({})
   })
 
   it('asks for missing dates', () => {

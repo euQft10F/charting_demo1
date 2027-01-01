@@ -8,10 +8,17 @@ from pydantic import BaseModel
 EmptyReason = Literal["no_shared_days", "too_few_days"] | None
 
 
-class IndicesResponse(BaseModel):
-    indices: list[str]
+class IndexInfo(BaseModel):
+    """An Index that can be charted, and the first and last dates it has a Level."""
+
+    name: str
     start: dt.date
     end: dt.date
+    uploaded: bool  # False for a built-in Index
+
+
+class IndicesResponse(BaseModel):
+    indices: list[IndexInfo]
 
 
 class Series(BaseModel):

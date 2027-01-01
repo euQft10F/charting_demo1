@@ -4,14 +4,19 @@ from fastapi.testclient import TestClient
 from tests.helpers import ClientFor
 
 
-def test_lists_indices_with_available_date_range(client: TestClient) -> None:
+def test_lists_each_index_with_its_own_dates(dataset: pd.DataFrame, client_for: ClientFor) -> None:
+    # Index C starts a day late and stops a day early, with a gap between.
+    nan = float("nan")
+    client = client_for(dataset.assign(**{"Index C": [nan, 1.0, nan, 2.0, nan]}))
     res = client.get("/api/indices")
 
     assert res.status_code == 200
     assert res.json() == {
-        "indices": ["Index A", "Index B"],
-        "start": "2024-01-01",
-        "end": "2024-01-05",
+        "indices": [
+            {"name": "Index A", "start": "2024-01-01", "end": "2024-01-05", "uploaded": False},
+            {"name": "Index B", "start": "2024-01-01", "end": "2024-01-05", "uploaded": False},
+            {"name": "Index C", "start": "2024-01-02", "end": "2024-01-04", "uploaded": False},
+        ]
     }
 
 

@@ -9,8 +9,8 @@ import { RETURN_FREQUENCIES, type ReturnFrequency } from '@/lib/api'
 import { usePerformanceBuckets } from '@/lib/queries'
 import { useWindowSelection } from '@/lib/window-selection'
 
-export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(history)
+export function PerformanceBucketsCard({ indices, axisSide }: CardProps) {
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(indices)
   const [frequency, setFrequency] = useState<ReturnFrequency>('daily')
 
   const buckets = usePerformanceBuckets({ benchmark, strategies: strategyNames, ...range, frequency })
@@ -21,7 +21,7 @@ export function PerformanceBucketsCard({ history, axisSide }: CardProps) {
       description={`Mean ${frequency} return of the Benchmark and each Strategy in each Performance Bucket, ranked by the Benchmark's ${frequency} return.`}
       controls={
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
-          <WindowFields value={selection} onChange={setSelection} history={history} />
+          <WindowFields value={selection} onChange={setSelection} indices={indices} />
           <SegmentedField label="Returns" options={RETURN_FREQUENCIES} value={frequency} onChange={setFrequency} />
         </div>
       }
