@@ -31,11 +31,11 @@ _Avoid_: Overlap, common dates, aligned dates
 ## Windows
 
 **Window**:
-The date range a chart covers, always ending at the latest of the selected Indices' Shared Days unless Custom. Chosen from a preset (1W, 1M, 3M, 1Y, 5Y, Max) or a custom date range.
+The date range a chart covers. Unless Custom, it ends on the earliest of the selected Indices' last dates, which is after their latest Shared Day if a gap falls there. Chosen from a preset (1W, 1M, 3M, 1Y, 5Y, Max) or a custom date range.
 _Avoid_: Period (reserved for Drawdown Period), range
 
 **Lookback**:
-How far a preset Window reaches back in calendar time from the latest Shared Day: 1W is the last week (five Daily Returns), 1M the last month, and so on. Max has no Lookback; it covers all the Shared Days.
+How far a preset Window reaches back in calendar time from where it ends: 1W is the last week (five Daily Returns), 1M the last month, and so on. Max has no Lookback; it covers all the Shared Days.
 
 **Custom Window**:
 A Window with a user-chosen start and end date.

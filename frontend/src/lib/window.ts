@@ -7,7 +7,7 @@ export const WINDOW_CHOICES = [...WINDOW_PRESETS, 'Custom'] as const
 export const DEFAULT_PRESET: WindowPreset = '1Y'
 
 /**
- * A Window as chosen: a preset ending at the latest Shared Day, or Custom, which runs from `start` to `end`
+ * A Window as chosen: a preset ending at the earliest last date, or Custom, which runs from `start` to `end`
  * (presets ignore both, and both are "" until Custom is first chosen). Dates are ISO `YYYY-MM-DD`.
  */
 export interface WindowChoice {
@@ -33,7 +33,7 @@ interface Shift {
   months?: number
 }
 
-/** The Lookback of each preset, counted back from the latest Shared Day; Max is all the Shared Days. */
+/** The Lookback of each preset, counted back from the Window's end; Max is all the Shared Days. */
 const LOOKBACK: Record<Exclude<WindowPreset, 'Max'>, Shift> = {
   '1W': { days: -7 },
   '1M': { months: -1 },
