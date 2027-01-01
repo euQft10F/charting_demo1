@@ -5,6 +5,7 @@ import { DrawdownCard } from '@/cards/drawdown-card'
 import { DrawdownPerformanceCard } from '@/cards/drawdown-performance-card'
 import { DrawdownPeriodsCard } from '@/cards/drawdown-periods-card'
 import { PerformanceBucketsCard } from '@/cards/performance-buckets-card'
+import { UploaderCard } from '@/cards/uploader-card'
 import { Spinner } from '@/components/ui/spinner'
 import { DEFAULT_AXIS_SIDE, type AxisSide } from '@/lib/axis-side'
 import { useIndices } from '@/lib/queries'
@@ -38,6 +39,7 @@ export default function App() {
             <DrawdownPeriodsCard history={indices.data} axisSide={axisSide} />
             <PerformanceBucketsCard history={indices.data} axisSide={axisSide} />
             <DrawdownPerformanceCard history={indices.data} axisSide={axisSide} />
+            <UploaderCard builtInNames={indices.data.indices} />
           </>
         )}
       </main>

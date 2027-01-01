@@ -5,7 +5,7 @@ Comparing the performance of one or more Strategies against a Benchmark over a c
 ## Series
 
 **Index**:
-A synthetic daily time series of financial index levels, starting at 100.
+A daily time series of financial index levels. Built-in Indices are synthetic and start at 100; uploaded ones come from the user and can start at any Level.
 _Avoid_: Ticker, asset, instrument
 
 **Benchmark**:
