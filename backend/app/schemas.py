@@ -12,10 +12,12 @@ from app.uploads import name_key, quoted
 # or the Window holds fewer than two of them. None otherwise.
 EmptyReason = Literal["no_shared_days", "too_few_days"] | None
 
+# The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
+MAX_STRATEGIES = 5
 # Keep in step with MAX_LEVELS in frontend/src/lib/upload-draft.ts.
 MAX_LEVELS = 20_000
-# As many as one chart compares: a Benchmark and MAX_STRATEGIES of app/main.py.
-MAX_INDICES_PER_UPLOAD = 6
+# As many as one chart compares: a Benchmark and its Strategies.
+MAX_INDICES_PER_UPLOAD = 1 + MAX_STRATEGIES
 
 
 class IndexInfo(BaseModel):
