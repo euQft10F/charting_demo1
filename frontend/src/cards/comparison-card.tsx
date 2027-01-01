@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
-import { tooFewDays } from '@/cards/empty-reason'
+import { levelsEmptyMessage } from '@/cards/empty-reason'
 import { ComparisonChart } from '@/charts/comparison-chart'
 import { ChartCard } from '@/components/chart-card'
 import { LabelledCheckbox } from '@/components/labelled-checkbox'
@@ -70,7 +70,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       legend={sliced && { benchmark: sliced.benchmark.name, strategies: sliced.strategies }}
       isFetching={levels.isFetching}
       error={levels.error}
-      emptyReason={tooFewDays(sliced?.dates)}
+      emptyReason={levelsEmptyMessage(levels.data?.dates, sliced?.dates)}
     >
       {sliced && shown && differences && strategyComparisons && (
         <ComparisonChart

@@ -34,6 +34,7 @@ def periods(client_for: ClientFor) -> Fetch:
             "/api/drawdown-periods",
             params={
                 "benchmark": "Bench",
+                "strategy": "Bench",
                 "start": window.get("start", str(days[0].date())),
                 "end": window.get("end", str(days[-1].date())),
                 "n": n,
@@ -65,7 +66,13 @@ def test_n_must_be_between_1_and_10(client: TestClient) -> None:
     for n in (0, 11):
         res = client.get(
             "/api/drawdown-periods",
-            params={"benchmark": "Index A", "start": "2024-01-01", "end": "2024-01-05", "n": n},
+            params={
+                "benchmark": "Index A",
+                "strategy": "Index B",
+                "start": "2024-01-01",
+                "end": "2024-01-05",
+                "n": n,
+            },
         )
         assert res.status_code == 422
 
@@ -73,7 +80,13 @@ def test_n_must_be_between_1_and_10(client: TestClient) -> None:
 def test_rejects_an_unknown_benchmark(client: TestClient) -> None:
     res = client.get(
         "/api/drawdown-periods",
-        params={"benchmark": "Nope", "start": "2024-01-01", "end": "2024-01-05", "n": 2},
+        params={
+            "benchmark": "Nope",
+            "strategy": "Index B",
+            "start": "2024-01-01",
+            "end": "2024-01-05",
+            "n": 2,
+        },
     )
 
     assert res.status_code == 404

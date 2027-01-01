@@ -1,28 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { customWindowErrors, levelsOnShow, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
-
-describe('levelsOnShow', () => {
-  const levels = (benchmark: string): IndexLevels => ({
-    dates: ['2024-01-02'],
-    benchmark: { name: benchmark, values: [100] },
-    strategies: [],
-  })
-  const previous = levels('A')
-
-  it('shows the selection’s own Levels once every Index has loaded', () => {
-    const complete = levels('B')
-    expect(levelsOnShow({ data: complete, error: null }, previous)).toBe(complete)
-  })
-
-  it('keeps the last complete Levels on show while a newly selected Index loads', () => {
-    expect(levelsOnShow({ data: undefined, error: null }, previous)).toBe(previous)
-  })
-
-  it('drops the last complete Levels when a request fails, so only the error is shown', () => {
-    expect(levelsOnShow({ data: undefined, error: new Error('Unknown Index') }, previous)).toBeUndefined()
-  })
-})
+import { customWindowErrors, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
 
 describe('resolveWindow', () => {
   const available = { start: '2021-06-01', end: '2025-03-31' }

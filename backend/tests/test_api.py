@@ -58,6 +58,7 @@ def test_drawdowns_restart_their_running_maximum_at_the_start_of_the_window(
         "dates": ["2024-01-03", "2024-01-04", "2024-01-05"],
         "benchmark": {"name": "Index A", "values": [0.0, 0.0, 0.0]},
         "strategies": [{"name": "Index B", "values": [0.0, -13.4615, -8.6538]}],
+        "empty_reason": None,
     }
 
 
@@ -93,6 +94,7 @@ def test_drawdowns_without_a_benchmark_show_the_strategies_alone(client: TestCli
         "dates": ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"],
         "benchmark": None,
         "strategies": [{"name": "Index B", "values": [0.0, 0.0, 0.0, -13.4615]}],
+        "empty_reason": None,
     }
 
 

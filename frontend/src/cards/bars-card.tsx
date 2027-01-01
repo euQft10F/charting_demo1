@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { emptyMessageFor } from '@/cards/empty-reason'
 import { BarChart } from '@/charts/bar-chart'
 import { ChartCard } from '@/components/chart-card'
 import type { BarsResponse } from '@/lib/api'
@@ -14,7 +15,7 @@ interface BarsCardProps {
   query: { data?: BarsResponse; isFetching: boolean; error: Error | null }
   /** The selected Strategies, for their slot colours. */
   strategies: SlottedStrategy[]
-  /** Shown when the Window gives no categories. */
+  /** Shown when the Window gives no categories, though it has data enough. */
   emptyMessage: string
   axisSide: AxisSide
 }
@@ -41,7 +42,7 @@ export function BarsCard({
       legend={benchmark && { benchmark: benchmark.name, strategies: bars }}
       isFetching={query.isFetching}
       error={query.error}
-      emptyReason={data?.categories.length === 0 ? emptyMessage : undefined}
+      emptyReason={emptyMessageFor(data?.empty_reason) ?? (data?.categories.length === 0 ? emptyMessage : undefined)}
     >
       {data && benchmark && (
         <BarChart

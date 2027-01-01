@@ -1,5 +1,4 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import {
   fetchDrawdownPerformance,
@@ -13,7 +12,7 @@ import {
 } from '@/lib/api'
 import { rebase } from '@/lib/comparison'
 import { withSlots, type SlottedStrategy } from '@/lib/strategies'
-import { levelsOnShow, sliceLevels, type DateRange, type IndexLevels } from '@/lib/window'
+import { sliceLevels, type DateRange, type IndexLevels } from '@/lib/window'
 
 /** Performance Bucket means for a Benchmark, its Strategies and a resolved Window; computed by the backend. */
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
@@ -28,42 +27,24 @@ export function useIndices() {
   return useQuery({ queryKey: ['indices'], queryFn: ({ signal }) => fetchIndices(signal) })
 }
 
-type LevelsResult = { data?: LevelsResponse; isFetching: boolean; error: Error | null }
-
-function combineLevels(results: LevelsResult[]) {
-  const [benchmark, ...strategies] = results
-  return {
-    data: results.every((r) => r.data)
-      ? {
-          dates: benchmark.data!.dates,
-          benchmark: benchmark.data!.series[0],
-          strategies: strategies.map((r) => r.data!.series[0]),
-        }
-      : undefined,
-    isFetching: results.some((r) => r.isFetching),
-    error: results.find((r) => r.error)?.error ?? null,
-  } satisfies { data?: IndexLevels; isFetching: boolean; error: Error | null }
+/** The Levels response as the charts take it: the Benchmark's series apart from the Strategies'. */
+function toIndexLevels({ dates, series: [benchmark, ...strategies] }: LevelsResponse): IndexLevels {
+  return { dates, benchmark, strategies }
 }
 
 /**
- * Full Level history of the Benchmark and Strategies; Windows are sliced in the browser. Each Index
- * is cached on its own, so adding, removing or swapping one doesn't refetch the others. While a newly
- * selected Index loads, `data` is still the previous selection's (see `levelsOnShow`).
+ * The Levels of the Benchmark and Strategies on all their Shared Days; Windows are sliced in the
+ * browser. While a newly selected Index loads, `data` is still the previous selection's
+ * (`isPlaceholderData`).
  */
 function useLevels(benchmark: string, strategies: string[]) {
-  const levels = useQueries({
-    queries: [benchmark, ...strategies].map((name) => ({
-      queryKey: ['levels', name],
-      queryFn: ({ signal }) => fetchLevels([name], signal),
-    })),
-    combine: combineLevels,
+  const names = [benchmark, ...strategies]
+  return useQuery({
+    queryKey: ['levels', names],
+    queryFn: ({ signal }) => fetchLevels(names, signal),
+    select: toIndexLevels,
+    placeholderData: keepPreviousData,
   })
-  // A newly selected Index's query has no previous data for `placeholderData` to keep, so the last
-  // complete Levels are retained here. `useQueries` keeps `levels.data` the same object between
-  // renders, so this settles at once.
-  const [lastComplete, setLastComplete] = useState(levels.data)
-  if (levels.data && levels.data !== lastComplete) setLastComplete(levels.data)
-  return { ...levels, data: levelsOnShow(levels, lastComplete) }
 }
 
 /**
@@ -102,13 +83,14 @@ export function useDrawdowns(benchmark: string, strategies: string[], range: Dat
 }
 
 /**
- * The Benchmark's `n` deepest Drawdown Periods over a Window; the backend calculates them. The previous
- * request's are not kept while the new ones load, as their bands would sit in the wrong place.
+ * The Benchmark's `n` deepest Drawdown Periods over a Window of the days it shares with the
+ * Strategies; the backend calculates them. The previous request's are not kept while the new ones
+ * load, as their bands would sit in the wrong place.
  */
-export function useDrawdownPeriods(benchmark: string, range: DateRange, n: number) {
+export function useDrawdownPeriods(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-periods', benchmark, range.start, range.end, n],
-    queryFn: ({ signal }) => fetchDrawdownPeriods(benchmark, range, n, signal),
+    queryKey: ['drawdown-periods', benchmark, strategies, range.start, range.end, n],
+    queryFn: ({ signal }) => fetchDrawdownPeriods(benchmark, strategies, range, n, signal),
   })
 }
 

@@ -17,17 +17,25 @@ An Index being evaluated against the Benchmark. A chart compares one to five Str
 _Avoid_: Portfolio, comparison, index B
 
 **Level**:
-The value of an Index on a given business day.
+The value of an Index on a given day, always above 0.
 _Avoid_: Price, NAV
+
+**Owner**:
+The person an uploaded Index belongs to, and the only one who can see, chart or delete it. Built-in Indices have no Owner.
+_Avoid_: User, account
+
+**Shared Days**:
+The days on which every Index selected on a chart has a Level. A chart uses only these; missing Levels are never filled in.
+_Avoid_: Overlap, common dates, aligned dates
 
 ## Windows
 
 **Window**:
-The date range a chart covers, always ending at the latest available date unless Custom. Chosen from a preset (1W, 1M, 3M, 1Y, 5Y, Max) or a custom date range.
+The date range a chart covers, always ending at the latest of the selected Indices' Shared Days unless Custom. Chosen from a preset (1W, 1M, 3M, 1Y, 5Y, Max) or a custom date range.
 _Avoid_: Period (reserved for Drawdown Period), range
 
 **Lookback**:
-How far a preset Window reaches back in calendar time from the latest date: 1W is the last week (five Daily Returns), 1M the last month, and so on. Max has no Lookback; it covers the whole history.
+How far a preset Window reaches back in calendar time from the latest Shared Day: 1W is the last week (five Daily Returns), 1M the last month, and so on. Max has no Lookback; it covers all the Shared Days.
 
 **Custom Window**:
 A Window with a user-chosen start and end date.
@@ -39,7 +47,7 @@ _Avoid_: Normalise
 ## Measures
 
 **Daily Return**:
-The simple return of an Index from one business day to the next.
+The simple return of an Index from one Shared Day to the next. It spans more than one business day where a day is missing.
 
 **Weekly Return**:
 The simple return of an Index from its last Level in one calendar week to its last Level in the next. The first and last of a Window can cover a partial week.

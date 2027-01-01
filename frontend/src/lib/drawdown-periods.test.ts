@@ -5,16 +5,16 @@ import { periodsToShade } from '@/lib/drawdown-periods'
 describe('periodsToShade', () => {
   const data = { periods: [{ start: '2024-01-02', end: '2024-02-01' }] }
 
-  it('shades the Drawdown Periods of the Benchmark whose Levels are on show', () => {
-    expect(periodsToShade(data, 'A', 'A')).toEqual(data.periods)
+  it('shades the Drawdown Periods of the selection whose Levels are on show', () => {
+    expect(periodsToShade(data, false)).toEqual(data.periods)
   })
 
-  it('shades none while another Benchmark’s Levels are still on show', () => {
-    // The new Benchmark's Drawdown Periods can arrive before its Levels.
-    expect(periodsToShade(data, 'B', 'A')).toEqual([])
+  it('shades none while a previous selection’s Levels are still on show', () => {
+    // The new selection's Drawdown Periods can arrive before its Levels.
+    expect(periodsToShade(data, true)).toEqual([])
   })
 
   it('shades none before the Drawdown Periods arrive', () => {
-    expect(periodsToShade(undefined, 'A', 'A')).toEqual([])
+    expect(periodsToShade(undefined, false)).toEqual([])
   })
 })

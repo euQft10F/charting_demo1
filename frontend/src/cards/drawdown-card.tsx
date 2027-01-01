@@ -1,5 +1,5 @@
 import type { CardProps } from '@/cards/card-props'
-import { tooFewDays } from '@/cards/empty-reason'
+import { emptyMessageFor } from '@/cards/empty-reason'
 import { DrawdownChart } from '@/charts/drawdown-chart'
 import { ChartCard } from '@/components/chart-card'
 import { WindowFields } from '@/components/window-fields'
@@ -21,7 +21,7 @@ export function DrawdownCard({ history, axisSide }: CardProps) {
       legend={data && { benchmark: data.benchmark?.name, strategies: lines }}
       isFetching={drawdowns.isFetching}
       error={drawdowns.error}
-      emptyReason={tooFewDays(data?.dates)}
+      emptyReason={emptyMessageFor(data?.empty_reason)}
     >
       {data && lines && (
         <DrawdownChart

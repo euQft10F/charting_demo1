@@ -1,12 +1,14 @@
 import datetime as dt
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 import pandas as pd
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Query, Request
+from fastapi.responses import JSONResponse
 
 from app.buckets import BUCKET_LABELS, Frequency, bucket_means
+from app.catalogue import Catalogue, UnknownIndex
 from app.data import get_dataset
 from app.drawdowns import Episode, deepest_drawdown_episodes, drawdown
 from app.schemas import (
@@ -14,6 +16,7 @@ from app.schemas import (
     DrawdownPeriod,
     DrawdownPeriodsResponse,
     DrawdownsResponse,
+    EmptyReason,
     IndicesResponse,
     LevelsResponse,
     Series,
@@ -39,23 +42,41 @@ Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)
 PeriodCount = Annotated[int, Query(ge=1, le=10)]
 
 
-def window_of(data: Dataset, start: dt.date, end: dt.date) -> pd.DataFrame:
-    """The days of the Window; a running maximum over them starts afresh on the first day."""
-    return data.loc[pd.Timestamp(start) : pd.Timestamp(end)]
+def get_catalogue(data: Dataset) -> Catalogue:
+    return Catalogue(data)
 
 
-# The Levels of the days from the `start` to the `end` query parameter.
-Window = Annotated[pd.DataFrame, Depends(window_of)]
+Charted = Annotated[Catalogue, Depends(get_catalogue)]
 
 
-def require_known(levels: pd.DataFrame, names: list[str]) -> None:
-    unknown = [n for n in names if n not in levels.columns]
-    if unknown:
-        raise HTTPException(404, f"Unknown Index: {', '.join(unknown)}")
+@app.exception_handler(UnknownIndex)
+def unknown_index(request: Request, error: UnknownIndex) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=404)
 
 
-def rounded_series(name: str, values: pd.Series) -> Series:
-    return Series(name=name, values=values.round(4).tolist())
+class Window(NamedTuple):
+    """The days from the `start` to the `end` query parameter."""
+
+    start: dt.date
+    end: dt.date
+
+    def cut(self, levels: pd.DataFrame) -> pd.DataFrame:
+        """The days of the Window; a running maximum over them starts afresh on the first day."""
+        return levels.loc[pd.Timestamp(self.start) : pd.Timestamp(self.end)]
+
+
+def window_of(start: dt.date, end: dt.date) -> Window:
+    return Window(start, end)
+
+
+Windowed = Annotated[Window, Depends(window_of)]
+
+
+def empty_reason(levels: pd.DataFrame, window: pd.DataFrame) -> EmptyReason:
+    """Why `window`, cut from the selection's `levels`, has nothing to draw."""
+    if levels.empty:
+        return "no_shared_days"
+    return "too_few_days" if len(window) < 2 else None
 
 
 @app.get("/api/indices")
@@ -68,12 +89,19 @@ def list_indices(data: Dataset) -> IndicesResponse:
 
 
 @app.get("/api/drawdown-periods")
-def drawdown_periods(window: Window, benchmark: str, n: PeriodCount = 2) -> DrawdownPeriodsResponse:
-    require_known(window, [benchmark])
+def drawdown_periods(
+    catalogue: Charted,
+    window: Windowed,
+    benchmark: str,
+    strategy: Strategies,
+    n: PeriodCount = 2,
+) -> DrawdownPeriodsResponse:
+    """The Strategies count only towards the Shared Days, as on the chart."""
+    levels = window.cut(catalogue.levels([benchmark, *strategy]))
     return DrawdownPeriodsResponse(
         periods=[
             DrawdownPeriod(start=e.peak.date(), end=e.trough.date())
-            for e in deepest_drawdown_episodes(window[benchmark], n)
+            for e in deepest_drawdown_episodes(levels[benchmark], n)
         ]
     )
 
@@ -85,15 +113,20 @@ def period_label(episode: Episode) -> str:
 
 @app.get("/api/drawdown-performance")
 def drawdown_performance(
-    window: Window, benchmark: str, strategy: Strategies, n: PeriodCount = 2
+    catalogue: Charted,
+    window: Windowed,
+    benchmark: str,
+    strategy: Strategies,
+    n: PeriodCount = 2,
 ) -> BarsResponse:
     names = [benchmark, *strategy]
-    require_known(window, names)
-    episodes = deepest_drawdown_episodes(window[benchmark], n)
+    shared = catalogue.levels(names)
+    levels = window.cut(shared)
+    episodes = deepest_drawdown_episodes(levels[benchmark], n)
     peaks = [e.peak for e in episodes]
     troughs = [e.trough for e in episodes]
     # One row per Drawdown Period, one column per Index.
-    returns = window.loc[troughs, names].to_numpy() / window.loc[peaks, names].to_numpy() - 1
+    returns = levels.loc[troughs, names].to_numpy() / levels.loc[peaks, names].to_numpy() - 1
 
     return BarsResponse(
         categories=[period_label(e) for e in episodes],
@@ -102,47 +135,54 @@ def drawdown_performance(
             Series(name=name, values=values)
             for name, values in zip(names, returns.T.tolist(), strict=True)
         ],
+        empty_reason=empty_reason(shared, levels),
     )
 
 
 @app.get("/api/drawdowns")
 def drawdowns(
-    window: Window, strategy: Strategies, benchmark: str | None = None
+    catalogue: Charted, window: Windowed, strategy: Strategies, benchmark: str | None = None
 ) -> DrawdownsResponse:
-    require_known(window, [benchmark, *strategy] if benchmark else strategy)
+    shared = catalogue.levels([benchmark, *strategy] if benchmark else strategy)
+    levels = window.cut(shared)
 
     def drawdown_series(name: str) -> Series:
-        return rounded_series(name, drawdown(window[name]))
+        return Series(name=name, values=drawdown(levels[name]).round(4).tolist())
 
     return DrawdownsResponse(
-        dates=[d.date() for d in window.index],
+        dates=[d.date() for d in levels.index],
         benchmark=drawdown_series(benchmark) if benchmark else None,
         strategies=[drawdown_series(s) for s in strategy],
+        empty_reason=empty_reason(shared, levels),
     )
 
 
 @app.get("/api/levels")
-def levels(data: Dataset, names: Annotated[list[str], Query()]) -> LevelsResponse:
-    require_known(data, names)
+def levels(catalogue: Charted, names: Annotated[list[str], Query()]) -> LevelsResponse:
+    """The whole history of the named Indices' Shared Days; the browser cuts the Window."""
+    shared = catalogue.levels(names)
     return LevelsResponse(
-        dates=[d.date() for d in data.index],
-        series=[rounded_series(name, data[name]) for name in names],
+        dates=[d.date() for d in shared.index],
+        series=[Series(name=name, values=shared[name].tolist()) for name in names],
     )
 
 
 @app.get("/api/performance-buckets")
 def performance_buckets(
-    window: Window,
+    catalogue: Charted,
+    window: Windowed,
     benchmark: str,
     strategy: Strategies,
     frequency: Frequency = "daily",
 ) -> BarsResponse:
     names = [benchmark, *strategy]
-    require_known(window, names)
-    means = bucket_means(window, benchmark, strategy, frequency)
+    shared = catalogue.levels(names)
+    levels = window.cut(shared)
+    means = bucket_means(levels, benchmark, strategy, frequency)
     return BarsResponse(
         categories=BUCKET_LABELS if means[0] else [],
         series=[
             Series(name=name, values=values) for name, values in zip(names, means, strict=True)
         ],
+        empty_reason=empty_reason(shared, levels),
     )

@@ -1,6 +1,11 @@
 import datetime as dt
+from typing import Literal
 
 from pydantic import BaseModel
+
+# Why there is nothing, or nothing worth drawing, to show: the selected Indices have no Shared Days,
+# or the Window holds fewer than two of them. None otherwise.
+EmptyReason = Literal["no_shared_days", "too_few_days"] | None
 
 
 class IndicesResponse(BaseModel):
@@ -28,6 +33,7 @@ class DrawdownsResponse(BaseModel):
     dates: list[dt.date]
     benchmark: Series | None
     strategies: list[Series]
+    empty_reason: EmptyReason
 
 
 class DrawdownPeriod(BaseModel):
@@ -50,3 +56,4 @@ class BarsResponse(BaseModel):
     series: list[Series]
     # A longer name for each category, shown on hover; the categories themselves when None.
     tooltip_titles: list[str] | None = None
+    empty_reason: EmptyReason

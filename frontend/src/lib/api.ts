@@ -23,12 +23,17 @@ export const levelsResponseSchema = z.object({
 })
 export type LevelsResponse = z.infer<typeof levelsResponseSchema>
 
+/** Why there is nothing worth drawing: no Shared Days, or fewer than two of them in the Window. */
+const emptyReasonSchema = z.enum(['no_shared_days', 'too_few_days']).nullable()
+export type EmptyReason = z.infer<typeof emptyReasonSchema>
+
 /** Bar-chart data: `series[i].values[j]` belongs to `categories[j]`. Empty when there is too little data. */
 export const barsResponseSchema = z.object({
   categories: z.array(z.string()),
   series: z.array(seriesSchema),
   /** A longer name for each category, shown on hover; the categories themselves when absent. */
   tooltip_titles: z.array(z.string()).nullish(),
+  empty_reason: emptyReasonSchema,
 })
 export type BarsResponse = z.infer<typeof barsResponseSchema>
 
@@ -50,6 +55,7 @@ export const drawdownsResponseSchema = z.object({
   benchmark: seriesSchema.nullable(),
   /** One per Strategy, in request order. */
   strategies: z.array(seriesSchema),
+  empty_reason: emptyReasonSchema,
 })
 export type DrawdownsResponse = z.infer<typeof drawdownsResponseSchema>
 
@@ -105,14 +111,15 @@ export function fetchDrawdowns(
   return getJson(`/api/drawdowns?${params}`, drawdownsResponseSchema, signal)
 }
 
-/** The Benchmark's `n` deepest Drawdown Periods over a range. */
+/** The Benchmark's `n` deepest Drawdown Periods over a range of the days it shares with the Strategies. */
 export function fetchDrawdownPeriods(
   benchmark: string,
+  strategies: string[],
   range: DateRange,
   n: number,
   signal: AbortSignal,
 ): Promise<DrawdownPeriodsResponse> {
-  const params = new URLSearchParams({ benchmark, ...range, n: String(n) })
+  const params = paramsWithStrategies({ benchmark, ...range, n: String(n) }, strategies)
   return getJson(`/api/drawdown-periods?${params}`, drawdownPeriodsResponseSchema, signal)
 }
 

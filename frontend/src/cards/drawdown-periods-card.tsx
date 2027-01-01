@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
-import { tooFewDays } from '@/cards/empty-reason'
+import { levelsEmptyMessage } from '@/cards/empty-reason'
 import { DrawdownPeriodsChart } from '@/charts/drawdown-periods-chart'
 import { ChartCard } from '@/components/chart-card'
 import { LabelledCheckbox } from '@/components/labelled-checkbox'
@@ -12,12 +12,12 @@ import { useDrawdownPeriods, useWindowLevels } from '@/lib/queries'
 import { useWindowSelection } from '@/lib/window-selection'
 
 export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
-  const { selection, setSelection, benchmark, strategies, range } = useWindowSelection(history)
+  const { selection, setSelection, benchmark, strategies, strategyNames, range } = useWindowSelection(history)
   const [count, setCount] = useState(DEFAULT_PERIOD_COUNT)
   const [rebased, setRebased] = useState(true)
 
   const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, range, rebased)
-  const periods = useDrawdownPeriods(benchmark, range, count)
+  const periods = useDrawdownPeriods(benchmark, strategyNames, range, count)
 
   return (
     <ChartCard
@@ -33,14 +33,14 @@ export function DrawdownPeriodsCard({ history, axisSide }: CardProps) {
       legend={sliced && { benchmark: sliced.benchmark.name, strategies: sliced.strategies }}
       isFetching={levels.isFetching || periods.isFetching}
       error={levels.error ?? periods.error}
-      emptyReason={tooFewDays(sliced?.dates)}
+      emptyReason={levelsEmptyMessage(levels.data?.dates, sliced?.dates)}
     >
       {sliced && shown && (
         <DrawdownPeriodsChart
           dates={sliced.dates}
           benchmark={shown.benchmark}
           strategies={shown.strategies}
-          periods={periodsToShade(periods.data, benchmark, sliced.benchmark.name)}
+          periods={periodsToShade(periods.data, levels.isPlaceholderData)}
           axisSide={axisSide}
         />
       )}
