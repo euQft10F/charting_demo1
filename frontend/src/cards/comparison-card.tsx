@@ -18,14 +18,14 @@ interface ComparisonCardProps extends CardProps {
 }
 
 export function ComparisonCard({ indices, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { selection, setSelection, benchmark, strategies, range } = useWindowSelection(indices)
+  const { selection, setSelection, benchmark, strategies } = useWindowSelection(indices)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.
   const [reference, setReference] = useState<string | null>(null)
 
-  const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, range, rebased)
+  const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, selection.window, indices, rebased)
 
   // A Reference Strategy that is no longer selected, or not on show yet, falls back to the Benchmark.
   const position = sliced ? referencePosition(sliced.strategies, reference) : null

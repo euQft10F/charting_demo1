@@ -186,3 +186,17 @@ def test_a_malformed_request_still_gets_a_readable_message(client: TestClient) -
     assert isinstance(detail, str)
     assert "indices.0.dates.0" in detail
     assert "indices.0.values: Field required" in detail
+
+
+def test_a_name_that_cannot_be_sent_back_is_rejected_and_not_stored(client: TestClient) -> None:
+    # A lone surrogate: valid in a JSON escape, but not encodable as UTF-8.
+    body = (
+        rb'{"indices": [{"name": "a\ud800", "dates": ["2024-01-01", "2024-01-02"],'
+        rb' "values": [1, 2]}]}'
+    )
+
+    res = client.post("/api/indices", content=body, headers={"Content-Type": "application/json"})
+
+    assert res.status_code == 422, res.text
+    assert res.json() == {"detail": "An Index’s name has characters that can’t be stored."}
+    assert names(client) == BUILT_IN

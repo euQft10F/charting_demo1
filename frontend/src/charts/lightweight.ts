@@ -24,7 +24,8 @@ export const toData = (dates: string[], values: number[]) =>
  */
 export function levelPriceFormat(levels: number[][]) {
   const smallest = levels.reduce((low, values) => values.reduce((a, b) => Math.min(a, b), low), Infinity)
-  const precision = smallest < 1 ? Math.ceil(-Math.log10(smallest)) + 3 : 2
+  // 100 is the most `toFixed` takes.
+  const precision = smallest < 1 ? Math.min(Math.ceil(-Math.log10(smallest)) + 3, 100) : 2
   return {
     type: 'custom' as const,
     minMove: 10 ** -precision,

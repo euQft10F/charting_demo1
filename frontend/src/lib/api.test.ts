@@ -55,6 +55,11 @@ describe('uploadIndices', () => {
     ['why the backend rejected the upload', respond(409, '{"detail":"Taken."}'), 'Taken.'],
     ['the status, when the backend gives no reason', respond(500, ''), 'Request failed (500)'],
     [
+      'an unreachable backend, which the dev server’s proxy reports as a 502',
+      respond(502, ''),
+      'Could not reach the backend. Check your connection and try again.',
+    ],
+    [
       'a lost connection',
       () => Promise.reject(new TypeError('Failed to fetch')),
       'Could not reach the backend. Check your connection and try again.',

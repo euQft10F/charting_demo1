@@ -38,7 +38,7 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
   /** Chosen for the first time, a Custom Window starts as the whole of the selection's history. */
   const choosePreset = (preset: WindowChoice['preset']) => {
     if (preset !== 'Custom' || value.window.start) return onChange({ ...value, window: { ...value.window, preset } })
-    // In date order even when the selected Indices don't overlap.
+    // In date order even when the selected Indices have no Shared Days.
     const [start, end] = Object.values(listedSpan(indices, selected)).sort()
     onChange({ ...value, window: { preset, start, end } })
   }
@@ -89,7 +89,7 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
 
 interface CustomWindowFieldsProps {
   value: DateRange
-  /** The history of the selected Indices; null when they don't overlap. */
+  /** The history of the selected Indices; null when it is empty. */
   available: DateRange | null
   /** Called only with dates that can be used. */
   onChange: (dates: DateRange) => void

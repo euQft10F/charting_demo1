@@ -69,6 +69,11 @@ describe('levelPriceFormat', () => {
     expect(levelPriceFormat(levels).formatter(level)).toBe(text)
   })
 
+  // `toFixed` takes at most 100 decimals.
+  it('still prints Levels too small to show', () => {
+    expect(() => levelPriceFormat([[1e-200]]).formatter(1e-200)).not.toThrow()
+  })
+
   it('lets the axis step as finely as it prints', () => {
     expect(levelPriceFormat([[100]]).minMove).toBeCloseTo(0.01)
     expect(levelPriceFormat([[0.000000123456]]).minMove).toBeCloseTo(1e-10, 12)

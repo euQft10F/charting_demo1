@@ -75,11 +75,15 @@ export const drawdownPeriodsResponseSchema = z.object({
 export type DrawdownPeriodsResponse = z.infer<typeof drawdownPeriodsResponseSchema>
 export type DrawdownPeriod = DrawdownPeriodsResponse['periods'][number]
 
+const UNREACHABLE = 'Could not reach the backend. Check your connection and try again.'
+
 /** The response's body, or an error saying why the backend refused. */
 async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
   if (!res.ok) {
     const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
-    throw new Error(typeof detail === 'string' ? detail : `Request failed (${res.status})`)
+    if (typeof detail === 'string') throw new Error(detail)
+    // A proxy in front of the backend, such as the dev server's, answers for it when it is down.
+    throw new Error([502, 503, 504].includes(res.status) ? UNREACHABLE : `Request failed (${res.status})`)
   }
   return schema.parse(await res.json())
 }
@@ -113,7 +117,7 @@ export async function uploadIndices(indices: UploadedIndex[]): Promise<IndicesRe
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }).catch(() => {
-    throw new Error('Could not reach the backend. Check your connection and try again.')
+    throw new Error(UNREACHABLE)
   })
   return readJson(res, indicesResponseSchema)
 }

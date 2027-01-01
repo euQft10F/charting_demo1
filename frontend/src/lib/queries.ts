@@ -8,12 +8,13 @@ import {
   fetchLevels,
   fetchPerformanceBuckets,
   uploadIndices,
+  type IndexInfo,
   type LevelsResponse,
   type PerformanceBucketsRequest,
 } from '@/lib/api'
 import { rebase } from '@/lib/comparison'
 import { withSlots, type SlottedStrategy } from '@/lib/strategies'
-import { sliceLevels, type DateRange, type IndexLevels } from '@/lib/window'
+import { cutToWindow, type DateRange, type IndexLevels, type WindowChoice } from '@/lib/window'
 
 /** Performance Bucket means for a Benchmark, its Strategies and a resolved Window; computed by the backend. */
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
@@ -74,13 +75,14 @@ function useLevels(benchmark: string, strategies: string[]) {
 export function useWindowLevels(
   benchmark: string,
   strategies: SlottedStrategy[],
-  range: DateRange,
+  window: WindowChoice,
+  indices: IndexInfo[],
   rebased: boolean,
 ) {
   const levels = useLevels(benchmark, strategies.map((s) => s.name))
   // The React Compiler memoises both on their inputs, so `sliced` (and its `dates`) keeps its
   // identity across Rebase toggles and the charts don't refit.
-  const cut = levels.data && sliceLevels(levels.data, range)
+  const cut = levels.data && cutToWindow(levels.data, window, indices)
   const sliced = cut && { ...cut, strategies: withSlots(strategies, cut.strategies) }
   const level = rebased ? rebase : (values: number[]) => values
   const shown = sliced && {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { availableRange, customWindowErrors, listedSpan, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
+import { availableRange, customWindowErrors, cutToWindow, listedSpan, resolveWindow, sliceLevels, type IndexLevels, type WindowChoice } from '@/lib/window'
 
 describe('the dates of a selection', () => {
   const indices = [
@@ -18,7 +18,7 @@ describe('the dates of a selection', () => {
     expect(availableRange(indices, ['', 'Long', 'Late'])).toEqual({ start: '2022-03-01', end: '2025-06-30' })
   })
 
-  it('is empty when the Indices do not overlap', () => {
+  it('is empty when one Index ends before another starts', () => {
     expect(availableRange(indices, ['Late', 'Gone'])).toBeNull()
   })
 
@@ -55,6 +55,27 @@ describe('sliceLevels', () => {
       benchmark: { name: 'A', values: [2, 3] },
       strategies: [{ name: 'B', values: [6, 7] }],
     })
+  })
+})
+
+describe('cutToWindow', () => {
+  const indices = [
+    { name: 'A', start: '2024-01-01', end: '2024-03-29' },
+    { name: 'B', start: '2024-01-01', end: '2024-03-29' },
+    { name: 'Old', start: '2023-01-02', end: '2023-12-29' },
+  ]
+  const levels: IndexLevels = {
+    dates: ['2024-01-02', '2024-03-28', '2024-03-29'],
+    benchmark: { name: 'A', values: [1, 2, 3] },
+    strategies: [{ name: 'B', values: [4, 5, 6] }],
+  }
+
+  // While a newly selected Index loads, the chart still holds the previous selection's Levels.
+  it('goes by the dates of the Indices the Levels are of', () => {
+    expect(cutToWindow(levels, { preset: '1W', start: '', end: '' }, indices).dates).toEqual([
+      '2024-03-28',
+      '2024-03-29',
+    ])
   })
 })
 

@@ -7,7 +7,7 @@ export const WINDOW_CHOICES = [...WINDOW_PRESETS, 'Custom'] as const
 export const DEFAULT_PRESET: WindowPreset = '1Y'
 
 /**
- * A Window as chosen: a preset ending at the latest date, or Custom, which runs from `start` to `end`
+ * A Window as chosen: a preset ending at the latest Shared Day, or Custom, which runs from `start` to `end`
  * (presets ignore both, and both are "" until Custom is first chosen). Dates are ISO `YYYY-MM-DD`.
  */
 export interface WindowChoice {
@@ -33,7 +33,7 @@ interface Shift {
   months?: number
 }
 
-/** The Lookback of each preset, counted back from the latest date; Max is the whole history. */
+/** The Lookback of each preset, counted back from the latest Shared Day; Max is all the Shared Days. */
 const LOOKBACK: Record<Exclude<WindowPreset, 'Max'>, Shift> = {
   '1W': { days: -7 },
   '1M': { months: -1 },
@@ -60,7 +60,7 @@ export interface IndexDates extends DateRange {
 
 /**
  * The latest start and the earliest end among the named Indices, so the end comes before the start
- * when they don't overlap. A name that isn't listed, such as "" for no Benchmark, doesn't count; with
+ * when one of them ends before another starts. A name that isn't listed, such as "" for no Benchmark, doesn't count; with
  * none listed, every Index does.
  */
 export function listedSpan(indices: IndexDates[], names: string[]): DateRange {
@@ -99,6 +99,15 @@ export function sliceLevels(levels: IndexLevels, range: DateRange): IndexLevels 
     benchmark: slice(levels.benchmark),
     strategies: levels.strategies.map(slice),
   }
+}
+
+/**
+ * The Levels in the Window of the Indices they are of. While a newly selected Index loads, those are
+ * still the previous selection's, so its Window is what they are cut to.
+ */
+export function cutToWindow(levels: IndexLevels, choice: WindowChoice, indices: IndexDates[]): IndexLevels {
+  const names = [levels.benchmark.name, ...levels.strategies.map((s) => s.name)]
+  return sliceLevels(levels, resolveWindow(choice, listedSpan(indices, names)))
 }
 
 /** Why a Custom Window's dates can't be used, by field. */

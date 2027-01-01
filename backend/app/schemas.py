@@ -38,6 +38,11 @@ class UploadIndex(BaseModel):
     def has_a_name(cls, name: str) -> str:
         if not name.strip():
             raise ValueError("Every Index needs a name.")
+        try:
+            name.encode()
+        except UnicodeEncodeError:
+            # Not named: the message couldn't be sent either.
+            raise ValueError("An Index’s name has characters that can’t be stored.") from None
         return name.strip()
 
     @model_validator(mode="after")
