@@ -12,6 +12,13 @@ from app.uploads import name_key, quoted
 # or the Window holds fewer than two of them. None otherwise.
 EmptyReason = Literal["no_shared_days", "too_few_days"] | None
 
+# The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
+MAX_STRATEGIES = 5
+# Keep in step with MAX_LEVELS in frontend/src/lib/upload-draft.ts.
+MAX_LEVELS = 20_000
+# As many as one chart compares: a Benchmark and its Strategies.
+MAX_INDICES_PER_UPLOAD = 1 + MAX_STRATEGIES
+
 
 class IndexInfo(BaseModel):
     """An Index that can be charted, and the first and last dates it has a Level."""
@@ -49,11 +56,15 @@ class UploadIndex(BaseModel):
 
     @model_validator(mode="after")
     def has_usable_levels(self) -> UploadIndex:
-        index = f"“{self.name}”"
+        index = quoted([self.name])
         if len(self.dates) != len(self.values):
             raise ValueError(f"{index} has {len(self.dates)} dates but {len(self.values)} Levels.")
         if len(self.dates) < 2:
             raise ValueError(f"{index} needs at least 2 Levels.")
+        if len(self.dates) > MAX_LEVELS:
+            raise ValueError(
+                f"{index} has {len(self.dates):,} Levels; an Index can have at most {MAX_LEVELS:,}."
+            )
         for date, value in zip(self.dates, self.values, strict=True):
             if value is None or math.isnan(value):
                 raise ValueError(f"{index} has no Level on {date}.")
@@ -79,6 +90,11 @@ class UploadRequest(BaseModel):
     def can_be_told_apart(cls, indices: list[UploadIndex]) -> list[UploadIndex]:
         if not indices:
             raise ValueError("There are no Indices to upload.")
+        if len(indices) > MAX_INDICES_PER_UPLOAD:
+            raise ValueError(
+                f"An upload can hold at most {MAX_INDICES_PER_UPLOAD} Indices; "
+                f"this one has {len(indices)}."
+            )
         counts = Counter(name_key(i.name) for i in indices)
         # One spelling of each repeated name, the last.
         repeated = {name_key(i.name): i.name for i in indices if counts[name_key(i.name)] > 1}

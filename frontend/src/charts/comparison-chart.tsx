@@ -10,6 +10,7 @@ import {
   toData,
 } from '@/charts/lightweight'
 import { StrategySeries, syncLevels } from '@/charts/strategy-series'
+import { useFitOnNewDays } from '@/charts/use-fit-on-new-days'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
 import type { StrategyValues } from '@/lib/strategies'
@@ -124,13 +125,7 @@ export function ComparisonChart({
     )
   }, [dates, strategies, axisSide, showDifference])
 
-  // Refit the time axis only when the days on show change: not on Rebase, nor when the same days are
-  // cut afresh, as they are when the list of Indices is reloaded.
-  const firstDate = dates[0]
-  const lastDate = dates.at(-1)
-  useEffect(() => {
-    handles.current!.chart.timeScale().fitContent()
-  }, [firstDate, lastDate, dates.length])
+  useFitOnNewDays(handles, dates)
 
   return <div ref={container} className="h-full w-full" />
 }

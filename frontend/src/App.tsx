@@ -44,7 +44,7 @@ export default function App() {
             />
           </>
         ) : indices.isError ? (
-          <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>
+          <p className="text-destructive">Could not load the Indices: {indices.error.message}</p>
         ) : (
           <div className="flex justify-center p-12">
             <Spinner className="size-8 text-primary" />

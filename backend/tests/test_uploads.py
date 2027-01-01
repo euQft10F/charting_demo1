@@ -285,3 +285,109 @@ def test_an_upload_under_a_deleted_name_has_a_new_revision(client: TestClient) -
     assert after["Fund"] != before["Fund"]
     assert after["Fund"] != after["Other"]
     assert after["Other"] == before["Other"]
+
+
+def daily(n: int, name: str = "Fund") -> dict:
+    """An Index with `n` Levels, one a day."""
+    dates = [str(dt.date(1900, 1, 1) + dt.timedelta(days=i)) for i in range(n)]
+    return index(name, dates, [100] * n)
+
+
+def test_an_index_can_have_20_000_levels_but_no_more(client: TestClient) -> None:
+    assert upload(client, daily(20_000)).status_code == 201
+
+    res = upload(client, index("Good"), daily(20_001, "Long"))
+
+    assert res.status_code == 422
+    assert res.json() == {"detail": "“Long” has 20,001 Levels; an Index can have at most 20,000."}
+    assert names(client) == [*BUILT_IN, "Fund"]
+
+
+def test_an_upload_can_hold_6_indices_but_no_more(client: TestClient) -> None:
+    res = upload(client, *[index(f"Fund {i}") for i in range(7)])
+
+    assert res.status_code == 422
+    assert res.json() == {"detail": "An upload can hold at most 6 Indices; this one has 7."}
+    assert names(client) == BUILT_IN
+    assert upload(client, *[index(f"Fund {i}") for i in range(6)]).status_code == 201
+
+
+def test_an_owner_can_keep_10_uploads_but_no_more(client: TestClient) -> None:
+    assert upload(client, *[index(f"Fund {i}") for i in range(6)]).status_code == 201
+
+    res = upload(client, *[index(f"More {i}") for i in range(5)])
+
+    assert res.status_code == 409
+    assert res.json() == {
+        "detail": "You can keep at most 10 uploaded Indices and already have 6, "
+        "so there is room for 4 more, not 5."
+    }
+    assert len(names(client)) == len(BUILT_IN) + 6
+    assert upload(client, *[index(f"More {i}") for i in range(4)]).status_code == 201
+
+    full = upload(client, index("One too many"))
+
+    assert full.status_code == 409
+    assert full.json() == {"detail": "You already have 10 uploaded Indices, the most you can keep."}
+    assert len(names(client)) == len(BUILT_IN) + 10
+
+
+def test_deleting_an_upload_makes_room_for_another(client: TestClient) -> None:
+    upload(client, *[index(f"Fund {i}") for i in range(6)])
+    upload(client, *[index(f"More {i}") for i in range(4)])
+
+    assert delete(client, "Fund 0").status_code == 204
+    assert upload(client, index("New")).status_code == 201
+    assert upload(client, index("One too many")).status_code == 409
+
+
+def owners(n: int, dataset: pd.DataFrame, client_for: ClientFor) -> list[TestClient]:
+    """`n` Owners who have each uploaded an Index, the first to upload first."""
+    clients = [client_for(dataset) for _ in range(n)]
+    for client in clients:
+        assert upload(client, index()).status_code == 201
+    return clients
+
+
+def has_uploads(client: TestClient) -> bool:
+    return "Fund" in names(client)
+
+
+def test_the_51st_owner_takes_the_place_of_the_least_recently_active(
+    dataset: pd.DataFrame, client_for: ClientFor
+) -> None:
+    first, second, third, *_ = clients = owners(50, dataset, client_for)
+    # Listing and charting both count as activity, so the third is now the least recently active.
+    assert has_uploads(first)
+    assert second.get("/api/levels", params={"names": "Fund"}).status_code == 200
+
+    (newcomer,) = owners(1, dataset, client_for)
+
+    assert not has_uploads(third)
+    assert third.get("/api/levels", params={"names": "Fund"}).status_code == 404
+    assert all(has_uploads(c) for c in [*clients[:2], *clients[3:], newcomer])
+
+
+def test_visitors_who_never_upload_take_no_place(
+    dataset: pd.DataFrame, client_for: ClientFor
+) -> None:
+    clients = owners(49, dataset, client_for)
+    for _ in range(3):
+        visitor = client_for(dataset)
+        assert names(visitor) == BUILT_IN
+        assert upload(visitor, index("Index A")).status_code == 409
+
+    clients += owners(1, dataset, client_for)
+
+    assert all(has_uploads(c) for c in clients)
+
+
+def test_an_owner_who_deletes_every_upload_gives_up_their_place(
+    dataset: pd.DataFrame, client_for: ClientFor
+) -> None:
+    clients = owners(50, dataset, client_for)
+
+    assert delete(clients[-1], "Fund").status_code == 204
+    (newcomer,) = owners(1, dataset, client_for)
+
+    assert all(has_uploads(c) for c in [*clients[:-1], newcomer])

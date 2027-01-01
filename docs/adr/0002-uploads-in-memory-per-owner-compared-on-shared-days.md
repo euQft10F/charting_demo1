@@ -11,6 +11,7 @@ Uploaded Indices are kept in the backend's memory, private to an Owner recognise
 ## Consequences
 
 - Uploads are lost when the backend restarts, which `uvicorn --reload` does on every backend code change.
+- The number of Owners with uploads is capped, so that memory has a ceiling: one more drops the uploads of the least recently active.
 - The backend must run as a single process, since two would hold different uploads.
 - Clearing cookies or switching browser makes a new Owner, who can't reach the old uploads.
 - Adding a Strategy with a short history or gaps shortens the whole chart, and can change the Benchmark's Drawdown Periods.

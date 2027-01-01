@@ -10,8 +10,9 @@ import {
   setDateOrder,
   setRole,
   toUploadedIndices,
-  withTakenNames,
+  withExisting,
   type DateOrder,
+  type ExistingIndex,
   type SourceInput,
   type UploadDraft,
   type UploadMessage,
@@ -26,10 +27,10 @@ export type UploadStatus = 'editing' | 'submitting' | 'submitted'
 /**
  * An upload from first file to submission: the draft, the actions on it and where it stands. The
  * draft can only be changed while `status` is `editing`. A failed submission keeps the draft.
- * `takenNames` are those of the Indices there are now.
+ * `existing` are the Indices there are now.
  */
-export function useUploadDraft(takenNames: string[]) {
-  const [stored, setDraft] = useState(() => createDraft(takenNames))
+export function useUploadDraft(existing: ExistingIndex[]) {
+  const [stored, setDraft] = useState(() => createDraft(existing))
   // The draft as last set, for files that finish reading after it has changed.
   const latest = useRef(stored)
   const [fileErrors, setFileErrors] = useState<UploadMessage[]>([])
@@ -37,9 +38,9 @@ export function useUploadDraft(takenNames: string[]) {
   const submission = useUploadIndices()
   const status: UploadStatus = submission.isPending ? 'submitting' : submission.isSuccess ? 'submitted' : 'editing'
   const isReading = pendingReads > 0
-  // Names can be taken while the draft is open, so it is checked against those there are now. Not once
+  // Indices can be added while the draft is open, so it is checked against those there are now. Not once
   // submitting, when they become the draft's own.
-  const draft = status === 'editing' ? withTakenNames(stored, takenNames) : stored
+  const draft = status === 'editing' ? withExisting(stored, existing) : stored
 
   const update = (next: UploadDraft) => {
     latest.current = next
@@ -118,11 +119,13 @@ export function useUploadDraft(takenNames: string[]) {
     /** Does nothing while something blocks. */
     submit: () => {
       if (status !== 'editing' || isReading || !draft.canSubmit) return
+      // Keeps the draft as it was just checked, which is what stays on show from here.
+      update(draft)
       submission.mutate(toUploadedIndices(draft))
     },
     /** Back to an empty draft. */
     reset: () => {
-      update(createDraft(takenNames))
+      update(createDraft(existing))
       setFileErrors([])
       submission.reset()
     },

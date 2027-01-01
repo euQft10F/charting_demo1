@@ -82,6 +82,14 @@ const UNREACHABLE = 'Could not reach the backend. Check your connection and try 
 /** The backend has no Index of a name asked for, so the list of Indices here is out of date. */
 export class UnknownIndexError extends Error {}
 
+/** `fetch`, saying in words when there is no answer at all; a cancelled request stays cancelled. */
+function request(path: string, init: RequestInit): Promise<Response> {
+  return fetch(path, init).catch((error: unknown) => {
+    if (init.signal?.aborted) throw error
+    throw new Error(UNREACHABLE)
+  })
+}
+
 /** The response, or an error saying why the backend refused. */
 async function accepted(res: Response): Promise<Response> {
   if (res.ok) return res
@@ -92,19 +100,13 @@ async function accepted(res: Response): Promise<Response> {
   throw new Error([502, 503, 504].includes(res.status) ? UNREACHABLE : `Request failed (${res.status})`)
 }
 
+/** The response's body, or an error saying why the backend refused. */
 async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
   return schema.parse(await (await accepted(res)).json())
 }
 
-/** A request that changes something: a failed connection gets a message to show. */
-function send(path: string, init: RequestInit): Promise<Response> {
-  return fetch(path, init).catch(() => {
-    throw new Error(UNREACHABLE)
-  })
-}
-
 async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
-  return readJson(await fetch(path, { signal }), schema)
+  return readJson(await request(path, { signal }), schema)
 }
 
 /** Query parameters: `query`'s, and a repeated `strategy` for each of the `strategies`. */
@@ -127,7 +129,7 @@ export async function uploadIndices(indices: UploadedIndex[]): Promise<IndicesRe
       values: levels.map((l) => l.value),
     })),
   }
-  const res = await send('/api/indices', {
+  const res = await request('/api/indices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -138,7 +140,7 @@ export async function uploadIndices(indices: UploadedIndex[]): Promise<IndicesRe
 /** Deletes one of the uploaded Indices. */
 export async function deleteIndex(name: string): Promise<void> {
   // A query parameter, as the name may hold a `/`.
-  await accepted(await send(`/api/indices?${new URLSearchParams({ name })}`, { method: 'DELETE' }))
+  await accepted(await request(`/api/indices?${new URLSearchParams({ name })}`, { method: 'DELETE' }))
 }
 
 export function fetchLevels(names: string[], signal: AbortSignal): Promise<LevelsResponse> {

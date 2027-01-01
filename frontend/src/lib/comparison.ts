@@ -8,7 +8,7 @@ export function rebase(levels: number[]): number[] {
  * The Cumulative Difference in %: the running sum, from the start of the Window, of the Index's
  * Daily Return minus the Reference's Daily Return. It is 0 on the first day.
  */
-export function cumulativeDifference(reference: number[], index: number[]): number[] {
+function cumulativeDifference(reference: number[], index: number[]): number[] {
   let sum = 0
   return reference.map((_, i) => {
     if (i > 0) {

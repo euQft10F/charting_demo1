@@ -198,9 +198,10 @@ Window.select(catalogue, names)
   <div class="grid">
     <div class="tile red"><b>Owner</b><p>An ID in the <code>owner</code> cookie (HTTP-only, SameSite=Lax, one year), set on the first request without one. It separates people's uploads; it is not authentication.</p></div>
     <div class="tile blue"><b>Checked before storing</b><p>Each Index needs a name, at least 2 dates, one Level per date, no date twice, and every Level finite and above 0. Dates may come in any order.</p></div>
-    <div class="tile teal"><b>All or nothing</b><p>Names that differ only in case or surrounding spaces count as the same. A name repeated within the upload is a 422; one already taken, built in or by this Owner, is a 409. Either way nothing is stored.</p></div>
+    <div class="tile teal"><b>All or nothing</b><p>Names that differ only in case or surrounding spaces count as the same. A name repeated within the upload is a 422; one already taken, built in or by this Owner, is a 409, as is an upload over the Owner's limit. Either way nothing is stored.</p></div>
     <div class="tile grey"><b>Revision</b><p>The store gives each upload a random ID, listed as <code>revision</code> (null for a built-in Index). No later upload gets it, so the browser can tell when a name has come to mean other data. Requests name Indices, not revisions.</p></div>
     <div class="tile amber"><b>Deleting</b><p>By exact name, and only the Owner's own, which frees the name. An Owner with no uploads left is dropped from the store. A lock guards the store, as endpoints run on a pool of threads.</p></div>
+    <div class="tile red"><b>Limits</b><p>So that memory has a ceiling: 20,000 Levels per Index and 6 Indices per upload (422), 10 uploaded Indices per Owner (409), and 50 Owners with uploads. One more Owner drops the uploads of the least recently active; listing, charting, uploading and deleting all count as activity.</p></div>
   </div>
 </section>
 

@@ -11,17 +11,15 @@ const TONES = {
 interface UploadMessagesProps {
   tone: keyof typeof TONES
   messages: UploadMessage[]
-  /** For the `aria-describedby` of the control the messages are about. */
-  id?: string
   /** Read out when they appear, as errors always are. */
   isAnnounced?: boolean
 }
 
 /** Problems or remarks, each with its row and column where it has one. */
-export function UploadMessages({ tone, messages, id, isAnnounced = tone === 'error' }: UploadMessagesProps) {
+export function UploadMessages({ tone, messages, isAnnounced = tone === 'error' }: UploadMessagesProps) {
   if (messages.length === 0) return null
   return (
-    <div id={id} role={isAnnounced ? 'alert' : undefined} className={cn('text-sm', TONES[tone])}>
+    <div role={isAnnounced ? 'alert' : undefined} className={cn('text-sm', TONES[tone])}>
       <ul className="flex flex-col gap-0.5">
         {messages.map((message, i) => (
           <li key={i}>

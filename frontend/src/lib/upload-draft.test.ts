@@ -10,7 +10,7 @@ import {
   setDateOrder,
   setRole,
   toUploadedIndices,
-  withTakenNames,
+  withExisting,
   type UploadDraft,
   type UploadRole,
 } from '@/lib/upload-draft'
@@ -25,7 +25,13 @@ function added(result: ReturnType<typeof addSource>): UploadDraft {
 const addFile = (draft: UploadDraft, name: string, text: string) =>
   added(addSource(draft, { kind: 'file', name, text }))
 
-const empty = createDraft(['Alpha', 'Beta'])
+/** The Indices there already are: built-in ones, then `uploads` of the Owner's. */
+const existing = (uploads = 0, builtIn = ['Alpha', 'Beta']) => [
+  ...builtIn.map((name) => ({ name, uploaded: false })),
+  ...Array.from({ length: uploads }, (_, i) => ({ name: `Mine ${i + 1}`, uploaded: true })),
+]
+
+const empty = createDraft(existing())
 
 /** A draft holding one file. */
 const read = (text: string, name = 'fund.csv') => addFile(empty, name, text)
@@ -419,10 +425,10 @@ describe('what blocks submission', () => {
 
   it('a name that an Index has taken since the column was named, until it is free again', () => {
     const draft = read(withColumns('Fund'))
-    const taken = withTakenNames(draft, ['Alpha', 'Beta', 'FUND'])
+    const taken = withExisting(draft, existing(0, ['Alpha', 'Beta', 'FUND']))
     expect(columns(taken)[0].errors).toEqual([message(/already/, { column: 'Fund' })])
     expect(taken.canSubmit).toBe(false)
-    expect(withTakenNames(taken, ['Alpha', 'Beta']).canSubmit).toBe(true)
+    expect(withExisting(taken, existing()).canSubmit).toBe(true)
   })
 
   it.each([
@@ -461,6 +467,57 @@ describe('what blocks submission', () => {
   it('no column included', () => {
     const draft = setRoleOf(read(withColumns('A')), 'A', 'excluded')
     expect(draft).toMatchObject({ overlap: null, canSubmit: false, errors: [message(/at least one column/)] })
+  })
+})
+
+/** A file with one column of `n` Levels, one a day. */
+function daily(n: number) {
+  const day = (i: number) => new Date(Date.UTC(1900, 0, 1 + i)).toISOString().slice(0, 10)
+  return lines('Date,A', ...Array.from({ length: n }, (_, i) => `${day(i)},100`))
+}
+
+describe('the limits', () => {
+  it('lets a series have 20,000 Levels', () => {
+    expect(read(daily(20_000)).canSubmit).toBe(true)
+  })
+
+  it('blocks a longer series, while it is included', () => {
+    const draft = read(daily(20_001))
+    expect(columns(draft)[0].errors).toEqual([message(/20,001 Levels.*at most 20,000.*shorten.*exclude/i, { column: 'A' })])
+    expect(draft.canSubmit).toBe(false)
+    expect(columns(setRoleOf(draft, 'A', 'excluded'))[0].errors).toEqual([])
+  })
+
+  /** A file of three columns, added when the Owner already has `uploads` Indices. */
+  const addThree = (uploads: number) => addFile(createDraft(existing(uploads)), 'fund.csv', withColumns('A', 'B', 'C'))
+
+  it('lets an upload take the Owner up to 10 Indices', () => {
+    expect(addThree(7)).toMatchObject({ canSubmit: true, errors: [] })
+  })
+
+  it('blocks an upload that would take the Owner past 10, until enough columns are excluded', () => {
+    const draft = addThree(8)
+    expect(draft.errors).toEqual([message(/at most 10 uploaded Indices.*have 8.*exclude 1 of the 3/i)])
+    expect(draft.canSubmit).toBe(false)
+    // Renaming leaves the count alone, and says it once.
+    expect(rename(draft, 'A', 'Z').errors).toEqual(draft.errors)
+    expect(setRoleOf(draft, 'C', 'excluded')).toMatchObject({ canSubmit: true, errors: [] })
+  })
+
+  it('says when there is no room for any upload', () => {
+    expect(addThree(10).errors).toEqual([message(/already have 10 uploaded Indices.*delete one/i)])
+  })
+
+  it('counts the uploads there are now, not those there were when the file was added', () => {
+    const fuller = withExisting(addThree(7), existing(8))
+    expect(fuller).toMatchObject({ canSubmit: false, errors: [message(/exclude 1/i)] })
+    expect(withExisting(fuller, existing(7))).toMatchObject({ canSubmit: true, errors: [] })
+  })
+
+  it('lists the limit beside a problem with the dates', () => {
+    const draft = addFile(addThree(8), 'late.csv', lines('Date,D', '2025-01-02,1'))
+    expect(draft.errors).toEqual([message(/share no dates/), message(/exclude 2 of the 4/i)])
+    expect(rename(draft, 'D', 'Z').errors).toEqual(draft.errors)
   })
 })
 

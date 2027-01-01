@@ -15,6 +15,7 @@ from app.data import get_dataset
 from app.drawdowns import Episode, deepest_drawdown_episodes, drawdown
 from app.owner import get_owner
 from app.schemas import (
+    MAX_STRATEGIES,
     BarsResponse,
     DrawdownPeriod,
     DrawdownPeriodsResponse,
@@ -25,7 +26,7 @@ from app.schemas import (
     Series,
     UploadRequest,
 )
-from app.uploads import NameTaken, UploadStore, get_upload_store, quoted
+from app.uploads import UploadRefused, UploadStore, get_upload_store, quoted
 
 
 @asynccontextmanager
@@ -39,8 +40,6 @@ app = FastAPI(title="Performance Charting", lifespan=lifespan)
 
 Dataset = Annotated[pd.DataFrame, Depends(get_dataset)]
 
-# The most Strategies one chart compares against its Benchmark (keep in step with the frontend's).
-MAX_STRATEGIES = 5
 # The Strategies a chart compares, as a repeated `strategy` query parameter.
 Strategies = Annotated[list[str], Query(min_length=1, max_length=MAX_STRATEGIES)]
 # How many of the Benchmark's deepest Drawdown Periods a chart shows, as the `n` query parameter.
@@ -63,8 +62,8 @@ def unknown_index(request: Request, error: UnknownIndex) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=404)
 
 
-@app.exception_handler(NameTaken)
-def name_taken(request: Request, error: NameTaken) -> JSONResponse:
+@app.exception_handler(UploadRefused)
+def upload_refused(request: Request, error: UploadRefused) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=409)
 
 

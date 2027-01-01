@@ -279,15 +279,15 @@ flowchart LR
   style Err fill:#fde8ea,stroke:#d0202e
   </pre>
   <div class="grid">
-    <div class="tile blue"><b>lib/upload-draft.ts</b><p>The draft is plain immutable data. Every action returns a new one with its messages and whether it can be submitted.</p></div>
-    <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken since are flagged.</p></div>
+    <div class="tile blue"><b>lib/upload-draft.ts</b><p>The draft is plain immutable data. Every action returns a new one with its messages and whether it can be submitted. It blocks what the backend's limits on Levels per Index and uploads per Owner would reject.</p></div>
+    <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken, and uploads made or deleted, since are counted in.</p></div>
     <div class="tile amber"><b>In the charts at once</b><p>The new entries are put on the cached list and the list is reloaded before the upload counts as done, so every card offers the new names. No selection changes yet.</p></div>
     <div class="tile red"><b>Show in charts</b><p><code>App</code> passes the upload down and each card runs <code>applyUpload</code> once. An uploaded Benchmark becomes the Benchmark; uploaded Strategies replace all Strategies, ones already selected keeping their slot. A role not uploaded is left as it was, within the Benchmark rules of section 8. A Custom Window returns to 1Y; a preset stays. Cards stay independent afterwards.</p></div>
     <div class="tile violet"><b>Listing and deleting</b><p><code>UploadList</code> shows the Owner's uploads with their dates. One deletion at a time; the entry leaves the cached list at once, and the list is reloaded (also when the deletion fails).</p></div>
     <div class="tile amber"><b>Repairing a selection</b><p>Whenever the list changes, each card runs <code>repairSelection</code>. A missing Benchmark becomes Alpha Equity; missing Strategies free their slots; if none is left, Gamma Momentum returns (Alpha Equity if Gamma Momentum is the Benchmark).</p></div>
   </div>
   <h3>Keeping the cache true</h3>
-  <p class="lede">A name can be deleted and used again, and a backend restart loses every upload, so a name doesn't always mean the same data. Each upload therefore has a <em>revision</em>, listed with it, which no later upload gets.</p>
+  <p class="lede">A name can be deleted and used again, and a backend restart or the cap on Owners loses uploads, so a name doesn't always mean the same data. Each upload therefore has a <em>revision</em>, listed with it, which no later upload gets.</p>
   <pre class="mermaid">
 flowchart LR
   E["chart gets 404<br/>UnknownIndexError"] --> L["reload ['indices']"]
