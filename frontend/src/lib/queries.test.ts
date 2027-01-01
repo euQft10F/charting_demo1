@@ -65,7 +65,7 @@ describe('when Indices are uploaded or lost', () => {
     const { client, listed, close } = await openPage()
     const selections = [['A', 'Fund'], ['A', 'B']]
     // On show, as on a chart card.
-    const hide = selections.map((names) => new QueryObserver(client, chartLevels(client, names)).subscribe(() => {}))
+    const unsubscribes = selections.map((names) => new QueryObserver(client, chartLevels(client, names)).subscribe(() => {}))
     for (const names of selections) await client.fetchQuery(chartLevels(client, names))
     stored = ['A', 'B', 'Fund', 'Other']
 
@@ -74,7 +74,7 @@ describe('when Indices are uploaded or lost', () => {
 
     expect(listed()).toContain('Other')
     expect(asked.filter((path) => path.startsWith('/api/levels'))).toHaveLength(2)
-    hide.forEach((unsubscribe) => unsubscribe())
+    unsubscribes.forEach((unsubscribe) => unsubscribe())
     close()
   })
 
@@ -88,6 +88,28 @@ describe('when Indices are uploaded or lost', () => {
     await client.invalidateQueries({ queryKey: indicesQuery.queryKey })
 
     expect((await client.fetchQuery(chartLevels(client, ['A', 'Fund']))).series[1].values).toEqual([2])
+    close()
+  })
+
+  it('keeps the previous chart while another selection loads, but never that of a replaced upload', async () => {
+    const { client, close } = await openPage()
+    const chart = new QueryObserver(client, chartLevels(client, ['A', 'Fund']))
+    const unsubscribe = chart.subscribe(() => {})
+    await client.fetchQuery(chartLevels(client, ['A', 'Fund']))
+    // Levels asked for from now on don't arrive.
+    vi.stubGlobal('fetch', (path: string) =>
+      path.startsWith('/api/levels') ? new Promise(() => {}) : Promise.resolve(respond(path)),
+    )
+
+    chart.setOptions(chartLevels(client, ['A', 'B']))
+    expect(chart.getCurrentResult().data?.series.map((s) => s.name)).toEqual(['A', 'Fund'])
+
+    revision = 'second'
+    await client.invalidateQueries({ queryKey: indicesQuery.queryKey })
+    chart.setOptions(chartLevels(client, ['A', 'Fund']))
+
+    expect(chart.getCurrentResult().data).toBeUndefined()
+    unsubscribe()
     close()
   })
 

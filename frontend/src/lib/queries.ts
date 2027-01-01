@@ -1,11 +1,11 @@
 import {
-  keepPreviousData,
   QueryCache,
   QueryClient,
   queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryKey,
 } from '@tanstack/react-query'
 
 import {
@@ -37,6 +37,21 @@ function chartKey<T extends unknown[]>(kind: string, names: string[], indices: I
 }
 
 /**
+ * The previous request's data, to show while the new one loads. None when an upload it is of has since
+ * been replaced, going by `indices`, the list of them.
+ */
+function previousUnlessReplaced(indices: IndexInfo[]) {
+  return <T>(previous: T | undefined, query?: { queryKey: QueryKey }) => {
+    if (!query) return previous
+    const [, names, revisions] = query.queryKey as ReturnType<typeof chartKey>
+    const replaced = indices.some(
+      ({ name, revision }) => names.includes(name) && revisions[names.indexOf(name)] !== revision,
+    )
+    return replaced ? undefined : previous
+  }
+}
+
+/**
  * The app's query client. Nothing is refetched once loaded: the data of an Index at one revision
  * doesn't change. Uploading and deleting change the list of Indices, which then is reloaded. It is
  * reloaded too when a chart finds that an Index is unknown, as after a restart of the backend.
@@ -64,7 +79,7 @@ export function usePerformanceBuckets(request: PerformanceBucketsRequest, indice
   return useQuery({
     queryKey: chartKey('performance-buckets', [request.benchmark, ...request.strategies], indices, request),
     queryFn: ({ signal }) => fetchPerformanceBuckets(request, signal),
-    placeholderData: keepPreviousData,
+    placeholderData: previousUnlessReplaced(indices),
   })
 }
 
@@ -144,6 +159,7 @@ export function levelsQuery(names: string[], indices: IndexInfo[]) {
   return queryOptions({
     queryKey: chartKey('levels', names, indices),
     queryFn: ({ signal }) => fetchLevels(names, signal),
+    placeholderData: previousUnlessReplaced(indices),
   })
 }
 
@@ -156,7 +172,6 @@ function useLevels(benchmark: string, strategies: string[], indices: IndexInfo[]
   return useQuery({
     ...levelsQuery([benchmark, ...strategies], indices),
     select: toIndexLevels,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -192,7 +207,7 @@ export function useDrawdowns(benchmark: string, strategies: string[], range: Dat
   return useQuery({
     queryKey: chartKey('drawdowns', [benchmark, ...strategies], indices, range.start, range.end),
     queryFn: ({ signal }) => fetchDrawdowns(benchmark, strategies, range, signal),
-    placeholderData: keepPreviousData,
+    placeholderData: previousUnlessReplaced(indices),
   })
 }
 
@@ -225,6 +240,6 @@ export function useDrawdownPerformance(
   return useQuery({
     queryKey: chartKey('drawdown-performance', [benchmark, ...strategies], indices, range.start, range.end, n),
     queryFn: ({ signal }) => fetchDrawdownPerformance(benchmark, strategies, range, n, signal),
-    placeholderData: keepPreviousData,
+    placeholderData: previousUnlessReplaced(indices),
   })
 }
