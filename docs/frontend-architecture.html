@@ -69,7 +69,7 @@
   <p>React 19 · TypeScript · Vite · TanStack Query · zod · shadcn/ui · Lightweight Charts + ECharts — <code>frontend/src/</code></p>
   <nav>
     <a href="#big-picture">Big picture</a><a href="#layers">Layers</a><a href="#tree">Component tree</a>
-    <a href="#where">Where maths happens</a><a href="#flow">Data flow</a><a href="#loading">Loading behaviour</a>
+    <a href="#where">Where maths happens</a><a href="#flow">Data flow</a><a href="#loading">Loading behaviour</a><a href="#upload">Uploading</a>
     <a href="#slots">Colour slots</a><a href="#charts">Chart lifecycle</a><a href="#approaches">Approaches</a>
     <a href="backend-architecture.html">→ Backend report</a>
   </nav>
@@ -79,10 +79,12 @@
 
 <section id="big-picture">
   <h2><small>1</small>The big picture</h2>
-  <p class="lede">One page, five independent chart cards. Each card owns its own Benchmark / Strategies / Window selection; only the Axis Side is shared. Server state lives in TanStack Query; nothing is refetched once loaded.</p>
+  <p class="lede">One page: five independent chart cards and an uploader. Each chart card owns its own Benchmark / Strategies / Window selection; only the Axis Side is shared. Server state lives in TanStack Query; the only thing ever reloaded is the list of Indices, after an upload.</p>
   <pre class="mermaid">
 flowchart TB
   App["App.tsx<br/>useIndices() · axisSide state"] --> C1["Comparison"] & C2["Drawdown"] & C3["Drawdown Periods"] & C4["Performance Buckets"] & C5["Drawdown Performance"]
+  App --> U["Uploader"]
+  U --> Q
   C1 & C2 & C3 & C4 & C5 --> Q["lib/queries.ts<br/>TanStack Query hooks"]
   Q --> A["lib/api.ts<br/>fetch + zod parse"]
   A -->|"/api/* (Vite proxy → :8000)"| BE[("FastAPI backend")]
@@ -100,26 +102,32 @@ flowchart TB
   <p class="lede">Dependencies point downward: cards compose everything; <code>lib/</code> holds pure, tested logic and the data hooks; <code>charts/</code> wraps the imperative chart libraries.</p>
   <div class="two">
 <pre>src/
-├── <span class="k">App.tsx</span>          <span class="c"># bootstrap, shared Axis Side, the 5 cards</span>
-├── <span class="k">cards/</span>           <span class="c"># one per chart: selection + queries + chart</span>
+├── <span class="k">App.tsx</span>          <span class="c"># list of Indices, shared Axis Side, the cards</span>
+├── <span class="k">cards/</span>           <span class="c"># one per chart, and the uploader</span>
 │   ├── bars-card.tsx   <span class="c"># shared shell for both bar charts</span>
+│   ├── empty-reason.ts <span class="c"># why a chart has nothing to draw</span>
 │   └── *-card.tsx
 ├── <span class="k">charts/</span>          <span class="c"># React wrappers around chart libraries</span>
-│   ├── lightweight.ts  <span class="c"># theme + series option helpers</span>
+│   ├── lightweight.ts  <span class="c"># theme, series options, Level format</span>
 │   ├── strategy-series.ts <span class="c"># add/remove/update one series per Strategy</span>
+│   ├── difference-pane.ts <span class="c"># the Comparison Chart's lower pane</span>
 │   └── *-chart.tsx
 ├── <span class="k">components/</span>      <span class="c"># ChartCard shell, control fields</span>
+│   ├── upload/         <span class="c"># the parts of the uploader</span>
 │   └── ui/             <span class="c"># shadcn/ui primitives (generated)</span>
+├── <span class="k">hooks/</span>           <span class="c"># use-upload-draft, use-file-drop</span>
 └── <span class="k">lib/</span>
     ├── api.ts          <span class="c"># fetchers + zod schemas (mirror Pydantic)</span>
     ├── queries.ts      <span class="c"># TanStack Query hooks</span>
     ├── window-selection.ts <span class="c"># useWindowSelection: a card's selection state</span>
-    ├── window.ts       <span class="c"># presets → dates, Custom Window checks, slicing Levels</span>
+    ├── window.ts       <span class="c"># a selection's dates, presets, slicing Levels</span>
     ├── strategies.ts   <span class="c"># colour slots</span>
     ├── comparison.ts   <span class="c"># Rebase, Cumulative Difference</span>
+    ├── drawdown-periods.ts <span class="c"># which Periods to shade</span>
+    ├── upload-*.ts     <span class="c"># reading files and pastes, the upload draft</span>
     └── colors.ts       <span class="c"># CHART_THEME: the one palette</span></pre>
     <div class="grid" style="grid-template-columns:1fr">
-      <div class="tile red"><b>cards/ — composition</b><p>Calls <code>useWindowSelection</code>, the query hooks and local <code>useState</code> toggles; hands plain arrays to a chart inside a <code>ChartCard</code>.</p></div>
+      <div class="tile red"><b>cards/ — composition</b><p>A chart card calls <code>useWindowSelection</code>, the query hooks and local <code>useState</code> toggles, and hands plain arrays to a chart inside a <code>ChartCard</code>. The uploader card does the same with <code>useUploadDraft</code>.</p></div>
       <div class="tile blue"><b>charts/ — rendering</b><p>Receive ready-to-draw data. Create the library chart once, then push changes into it through small effects.</p></div>
       <div class="tile amber"><b>lib/ — logic & data</b><p>Pure functions with <code>*.test.ts</code> beside them (Vitest), plus the hooks that talk to the backend.</p></div>
       <div class="tile grey"><b>components/ — UI shell</b><p><code>ChartCard</code> gives every chart the same title, controls, legend, spinner, error/empty message and full-screen toggle. <code>WindowFields</code> holds the Benchmark, Strategies and Window controls.</p></div>
@@ -131,22 +139,23 @@ flowchart TB
   <h2><small>3</small>Component tree</h2>
   <p class="lede">Every card has the same shape. The Comparison card is the fullest example.</p>
   <div class="two">
-<pre>&lt;App&gt;                               <span class="c">useIndices() → names + date range</span>
+<pre>&lt;App&gt;                               <span class="c">useIndices() → each Index's name and dates</span>
   axisSide: 'left' | 'right'
-  &lt;ComparisonCard history axisSide onAxisSideChange&gt;
-    useWindowSelection(history)     <span class="c">→ selection, setSelection, benchmark, strategies, range</span>
+  &lt;ComparisonCard indices axisSide onAxisSideChange&gt;
+    useWindowSelection(indices)     <span class="c">→ selection, setSelection, benchmark, strategies</span>
     useState: rebased, logScale, showDifference, reference
     useWindowLevels(...)            <span class="c">→ levels, sliced, shown</span>
     cumulativeDifferences(...)      <span class="c">in the browser</span>
     &lt;ChartCard title legend isFetching error emptyReason&gt;
       controls:
-        &lt;WindowFields value onChange history&gt; <span class="c">Benchmark · Strategies · Window</span>
+        &lt;WindowFields value onChange indices&gt; <span class="c">Benchmark · Strategies · Window</span>
         &lt;ReferenceField&gt; &lt;LabelledCheckbox&gt;×4
       &lt;ComparisonChart dates benchmark strategies …&gt;
   &lt;DrawdownCard&gt;                    <span class="c">Benchmark may be None</span>
   &lt;DrawdownPeriodsCard&gt;
   &lt;PerformanceBucketsCard&gt;  → &lt;BarsCard&gt; → &lt;BarChart&gt;
-  &lt;DrawdownPerformanceCard&gt; → &lt;BarsCard&gt; → &lt;BarChart&gt;</pre>
+  &lt;DrawdownPerformanceCard&gt; → &lt;BarsCard&gt; → &lt;BarChart&gt;
+  &lt;UploaderCard takenNames&gt;         <span class="c">see Uploading</span></pre>
     <div>
       <h3 style="margin-top:0">ChartCard states</h3>
       <div class="scroll">
@@ -155,7 +164,7 @@ flowchart TB
         <tr><td>First load</td><td>Spinner overlay, no chart yet</td></tr>
         <tr><td>Refetching</td><td>Previous chart stays, spinner overlay on top</td></tr>
         <tr><td>Error</td><td>“Could not load chart: …” (backend's <code>detail</code>)</td></tr>
-        <tr><td>Too little data</td><td><code>emptyReason</code> message, e.g. Window too short</td></tr>
+        <tr><td>Nothing to draw</td><td><code>emptyReason</code>: “Not enough data in this Window.” or “The selected Indices share no dates.”</td></tr>
         <tr><td>Full screen</td><td>Card goes <code>fixed inset-0</code>; Esc closes; placeholder keeps page height</td></tr>
       </table>
       </div>
@@ -166,22 +175,23 @@ flowchart TB
 
 <section id="where">
   <h2><small>4</small>Where the maths happens</h2>
-  <p class="lede">A deliberate split: anything cheap and interactive on Levels runs in the browser; algorithms defined in the GLOSSARY run on the backend.</p>
+  <p class="lede">A deliberate split: the backend lines the selected Indices up on their Shared Days and runs the Drawdown and bucket algorithms; cheap, interactive maths on Levels runs in the browser.</p>
   <div class="scroll">
   <table>
     <tr><th>Card</th><th>Fetches</th><th>Computed in browser</th><th>Library</th></tr>
-    <tr><td><b>Comparison</b></td><td><code>/levels</code> per Index (full history)</td><td><span class="pill fe">slice Window</span> <span class="pill fe">Rebase</span> <span class="pill fe">Cumulative Difference</span></td><td><span class="pill lw">Lightweight</span></td></tr>
+    <tr><td><b>Comparison</b></td><td><code>/levels</code> for the selection (all Shared Days)</td><td><span class="pill fe">slice Window</span> <span class="pill fe">Rebase</span> <span class="pill fe">Cumulative Difference</span></td><td><span class="pill lw">Lightweight</span></td></tr>
     <tr><td><b>Drawdown</b></td><td><code>/drawdowns</code></td><td>—</td><td><span class="pill lw">Lightweight</span></td></tr>
     <tr><td><b>Drawdown Periods</b></td><td><code>/levels</code> + <code>/drawdown-periods</code></td><td><span class="pill fe">slice Window</span> <span class="pill fe">Rebase</span></td><td><span class="pill lw">Lightweight</span> + band primitive</td></tr>
     <tr><td><b>Performance Buckets</b></td><td><code>/performance-buckets</code></td><td>—</td><td><span class="pill ec">ECharts</span></td></tr>
     <tr><td><b>Drawdown Performance</b></td><td><code>/drawdown-performance</code></td><td>—</td><td><span class="pill ec">ECharts</span></td></tr>
+    <tr><td><b>Uploader</b></td><td><code>POST /indices</code></td><td><span class="pill fe">read files and pastes</span> <span class="pill fe">check</span></td><td>—</td></tr>
   </table>
   </div>
 </section>
 
 <section id="flow">
   <h2><small>5</small>From a control change to pixels</h2>
-  <p class="lede">The controls only ever set a <em>valid</em> selection, so the card's state is always safe to chart; the query key does the rest.</p>
+  <p class="lede">The controls only ever set a <em>valid</em> selection; the query key does the rest. A Custom Window can stop fitting when the selection changes: its dates are kept, and an error says why.</p>
   <pre class="mermaid">
 sequenceDiagram
   participant U as User
@@ -191,12 +201,12 @@ sequenceDiagram
   participant API as lib/api.ts
   participant Ch as Chart
   U->>W: pick Benchmark / Strategy / Window preset / dates
-  alt Custom Window dates invalid (e.g. end before start)
-    W-->>U: message under the date, selection and chart unchanged
-  else valid
+  alt Custom Window dates that can't be used
+    W-->>U: message under the date, the Window stays as it was
+  else usable
     W->>S: setSelection(next)
-    S->>S: resolveWindow(window) → {start,end}
-    S->>Q: new query key [name, benchmark, strategies, start, end, …]
+    S->>S: resolveWindow(window, listedSpan) → {start,end}
+    S->>Q: query key: names for Levels, names + dates for the rest
     alt key already cached
       Q-->>Ch: data at once (staleTime ∞)
     else not cached
@@ -208,20 +218,25 @@ sequenceDiagram
   end
   </pre>
   <div class="two">
-<pre><span class="c">// lib/window.ts: Window presets resolve to dates</span>
-resolveWindow(choice, available)
+<pre><span class="c">// lib/window.ts: dates of a selection</span>
+listedSpan(indices, names)
+  latest first date → earliest last date
+
+resolveWindow(choice, span)
   Custom → { start, end } as typed
-  Max    → whole history
-  1W/1M/3M/1Y/5Y → latest date minus Lookback
-                    (clamped to history start;
+  Max    → the whole span
+  1W/1M/3M/1Y/5Y → span end minus Lookback
+                    (clamped to span start;
                      month maths clamps Mar 31 → Feb 28)</pre>
 <pre><span class="c">// components/window-fields.tsx</span>
 CustomWindowFields
   draft = dates as typed      <span class="c">// local state</span>
-  errors = customWindowErrors(draft, history)
+  errors = customWindowErrors(draft, available)
   show the first error under each date
   if no errors: onChange(draft) <span class="c">// charts follow</span>
-                              <span class="c">// else keep the last valid</span></pre>
+                              <span class="c">// else keep the last valid</span>
+  when available changes, apply a
+  draft that now fits</pre>
   </div>
 </section>
 
@@ -229,17 +244,39 @@ CustomWindowFields
   <h2><small>6</small>Loading behaviour: never flash an empty chart</h2>
   <p class="lede">Each query is tuned so the previous chart stays on screen while new data loads, unless showing stale data would be wrong.</p>
   <div class="grid">
-    <div class="tile blue"><b>Levels: cached per Index</b><p><code>useQueries</code> with one <code>['levels', name]</code> query per Index. Adding or swapping a Strategy only fetches that one; the rest come from cache. Any Window is a local slice.</p></div>
-    <div class="tile blue"><b>Levels: last complete set kept</b><p>A brand-new Index has no previous data, so <code>useLevels</code> remembers the last complete set (<code>levelsOnShow</code>) and the chart keeps showing it until all arrive.</p></div>
+    <div class="tile blue"><b>Levels: one request per selection</b><p>One <code>['levels', names]</code> query gives the selection's Levels on all their Shared Days. Any Window is a local slice, so changing it fetches nothing.</p></div>
+    <div class="tile blue"><b>Previous Levels keep their Window</b><p><code>keepPreviousData</code> keeps them on show while a new selection loads. <code>cutToWindow</code> cuts them by the dates of the Indices they are of, not of the new selection.</p></div>
     <div class="tile teal"><b>Backend charts: keepPreviousData</b><p>Drawdowns, Buckets and Drawdown Performance keep the old response as placeholder while the new key loads.</p></div>
-    <div class="tile amber"><b>Except Drawdown Period bands</b><p>Old bands would sit on the wrong dates, so they are <em>not</em> kept; <code>periodsToShade</code> also hides them while the Levels on show are another Benchmark's.</p></div>
+    <div class="tile amber"><b>Except Drawdown Period bands</b><p>Old bands would sit on the wrong dates, so they are <em>not</em> kept; <code>periodsToShade</code> also hides them while the Levels on show are a previous selection's.</p></div>
     <div class="tile grey"><b>Match by name, not position</b><p>While old Levels are on show, the selection and the series can differ. <code>withSlots</code> pairs them by name and drops mismatches; the Reference falls back to the Benchmark.</p></div>
-    <div class="tile grey"><b>Never refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code>: the backend's data never changes while it runs. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
+    <div class="tile grey"><b>Rarely refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code>: an Index's Levels don't change while the backend runs. Only the list of Indices is reloaded, after an upload. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
+  </div>
+</section>
+
+<section id="upload">
+  <h2><small>7</small>Uploading Indices</h2>
+  <p class="lede">The draft is built and checked in the browser, then sent whole: the backend stores all of it or none, for this browser only, until it restarts (ADR 0002). Roles stay in the browser.</p>
+  <pre class="mermaid">
+flowchart LR
+  In["files · paste · sample"] --> R["readSource<br/>dates, numbers, gaps"]
+  R --> D["UploadDraft<br/>names, roles, checks"]
+  D -->|"Submit"| P["POST /api/indices"]
+  P -->|"201"| OK["reload ['indices']<br/>success summary"]
+  P -->|"422 · 409 · unreachable"| Err["draft kept<br/>reason shown"]
+  Err -->|"edit or retry"| D
+  style P fill:#f6f6f6,stroke:#8a8a8a
+  style OK fill:#e3f5f2,stroke:#00a088
+  style Err fill:#fde8ea,stroke:#d0202e
+  </pre>
+  <div class="grid">
+    <div class="tile blue"><b>lib/upload-draft.ts</b><p>The draft is plain immutable data. Every action returns a new one with its messages and whether it can be submitted.</p></div>
+    <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken since are flagged.</p></div>
+    <div class="tile amber"><b>In the charts at once</b><p>The list of Indices is reloaded before the upload counts as done, so every card offers the new names. No card's selection changes.</p></div>
   </div>
 </section>
 
 <section id="slots">
-  <h2><small>7</small>Strategy colour slots</h2>
+  <h2><small>8</small>Strategy colour slots</h2>
   <p class="lede">A Strategy keeps its colour for as long as it is selected. The selection stores Strategies as five slots, not a list.</p>
   <div class="swatches">
     <span><i style="background:#8a8a8a"></i>Benchmark</span>
@@ -269,7 +306,7 @@ chooseBenchmark(sel, name)  <span class="c">// a Strategy promoted to Benchmark 
 </section>
 
 <section id="charts">
-  <h2><small>8</small>Chart lifecycle</h2>
+  <h2><small>9</small>Chart lifecycle</h2>
   <p class="lede">Both libraries are imperative. Each chart component creates its chart once and then updates it in narrow effects, so toggles never reset zoom or rebuild the chart. See <code>docs/adr/0001</code> for why there are two libraries.</p>
   <div class="two">
     <div>
@@ -278,12 +315,13 @@ chooseBenchmark(sel, name)  <span class="c">// a Strategy promoted to Benchmark 
                        add Benchmark line, StrategySeries
                        cleanup: chart.remove()
 effect [showDifference] add / remove lower pane
-effect [axisSide, log]  only change options
-effect [dates, benchmark]    benchmark.setData
-effect [dates, strategies]   levels.sync(...)
+effect [axisSide, log, showDifference]  only change options
+effect [dates, benchmark, strategies, axisSide]
+                       Level format, setData, levels.sync
+effects for the lower pane  label, Cumulative Differences
 effect [dates]          fit time axis <span class="c">// only on Window change</span></pre>
 <pre><span class="c">// charts/strategy-series.ts</span>
-StrategySeries.sync(dates, strategies, axisSide)
+StrategySeries.sync(dates, strategies, axisSide, priceFormat?)
   remove series of Strategies no longer selected
   add a series for each new Strategy (draws on top)
   every series: slot colour, axis side, setData</pre>
@@ -302,6 +340,7 @@ effect [categories, benchmark, strategies, axisSide]
         <tr><td>Drawdown</td><td>Custom autoscale caps the axis at 0</td></tr>
         <tr><td>Drawdown Periods</td><td>Series primitive draws the grey bands</td></tr>
         <tr><td>Comparison</td><td>Two panes; log scale on Levels pane only</td></tr>
+        <tr><td>Levels charts</td><td><code>levelPriceFormat</code> adds decimals, so tiny uploaded Levels don't read as 0</td></tr>
         <tr><td>Bars</td><td><code>markLine</code> for the 0 line; HTML tooltip in card style</td></tr>
       </table>
       </div>
@@ -311,20 +350,20 @@ effect [categories, benchmark, strategies, axisSide]
 </section>
 
 <section id="approaches">
-  <h2><small>9</small>Approaches worth knowing</h2>
+  <h2><small>10</small>Approaches worth knowing</h2>
   <div class="grid">
     <div class="tile red"><b>Independent cards</b><p>Each card has its own <code>useState</code> selection, so charts can compare different selections side by side. The shared state is just <code>axisSide</code>, which lives in <code>App</code> and resets on reload.</p></div>
-    <div class="tile blue"><b>Validate at the boundary</b><p>Every response goes through a zod schema mirroring the Pydantic model. Control input needs no schema: the selects can only offer valid choices, and the Custom Window dates are checked by <code>customWindowErrors</code>.</p></div>
+    <div class="tile blue"><b>Validate at the boundary</b><p>Every response goes through a zod schema mirroring the Pydantic model. Chart controls need no schema: the selects can only offer valid choices, and the Custom Window dates are checked by <code>customWindowErrors</code>. Uploads are checked in the browser, and again by the backend.</p></div>
     <div class="tile teal"><b>One palette</b><p><code>CHART_THEME</code> in <code>lib/colors.ts</code> styles both libraries and the legend. Checked with a palette validator; the legend is always shown because some pairs are borderline for colour-blind readers.</p></div>
     <div class="tile amber"><b>GLOSSARY names in code</b><p>Benchmark, Strategy, Window, Rebase, Reference, Drawdown Period: the code, UI labels and docs use the same words.</p></div>
-    <div class="tile violet"><b>Pure logic, tested</b><p><code>window</code>, <code>strategies</code>, <code>comparison</code>, <code>drawdown-periods</code>, <code>api</code> and <code>strategy-series</code> have Vitest tests next to them.</p></div>
+    <div class="tile violet"><b>Pure logic, tested</b><p><code>window</code>, <code>strategies</code>, <code>comparison</code>, <code>drawdown-periods</code>, <code>upload-draft</code>, <code>api</code> and the chart helpers have Vitest tests next to them.</p></div>
     <div class="tile grey"><b>Tooling</b><p>Vite + Tailwind v4 + shadcn/ui; oxlint; <code>tsc -b</code> typecheck; dev proxy <code>/api → 127.0.0.1:8000</code>.</p></div>
   </div>
 <pre>npm run dev · npm run typecheck · npm run lint · npm test</pre>
 </section>
 
 </main>
-<footer>Generated from the code at commit 76f57f3 · see also GLOSSARY.md and docs/adr/</footer>
+<footer>Generated from the code at commit 6bdd32a · see also GLOSSARY.md and docs/adr/</footer>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
   mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
