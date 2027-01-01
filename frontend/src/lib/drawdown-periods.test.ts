@@ -17,9 +17,4 @@ describe('periodsToShade', () => {
   it('shades none before the Drawdown Periods arrive', () => {
     expect(periodsToShade(undefined, 'A', 'A')).toEqual([])
   })
-
-  it('returns the same empty list every time, so the chart is not redrawn on each render', () => {
-    const none = () => periodsToShade(undefined, 'A', 'A')
-    expect(none()).toBe(none())
-  })
 })

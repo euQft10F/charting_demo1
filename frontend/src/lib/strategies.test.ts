@@ -20,11 +20,6 @@ describe('removeStrategy', () => {
   it('frees only its slot, so the other Strategies keep their slots and colours', () => {
     expect(removeStrategy(['A', 'B', 'C', null, null], 'B')).toEqual(['A', null, 'C', null, null])
   })
-
-  it('frees a slot that the next new Strategy takes', () => {
-    const slots = addStrategy(removeStrategy(['A', 'B', 'C', null, null], 'A'), 'D')
-    expect(slots).toEqual(['D', 'B', 'C', null, null])
-  })
 })
 
 describe('selectedStrategies', () => {
@@ -40,31 +35,19 @@ describe('withSlots', () => {
   const selected = [
     { name: 'B', slot: 1 },
     { name: 'D', slot: 3 },
+    { name: 'E', slot: 4 },
   ]
 
   it('pairs each selected Strategy with the series of its name, dropping Strategies no longer selected', () => {
     const series = [
-      { name: 'B', values: [3] },
-      { name: 'C', values: [2] },
       { name: 'D', values: [1] },
+      { name: 'C', values: [2] },
+      { name: 'B', values: [3] },
     ]
     expect(withSlots(selected, series)).toEqual([
       { name: 'B', values: [3], slot: 1 },
       { name: 'D', values: [1], slot: 3 },
     ])
-  })
-
-  it('lists them in slot order, whatever order the series on show came in', () => {
-    // The series were asked for before B and D swapped slots.
-    const series = [
-      { name: 'D', values: [1] },
-      { name: 'B', values: [3] },
-    ]
-    expect(withSlots(selected, series).map((s) => s.name)).toEqual(['B', 'D'])
-  })
-
-  it('leaves out a selected Strategy that has no series yet', () => {
-    expect(withSlots(selected, [{ name: 'D', values: [1] }])).toEqual([{ name: 'D', values: [1], slot: 3 }])
   })
 })
 

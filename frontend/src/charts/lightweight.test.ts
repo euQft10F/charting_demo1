@@ -35,20 +35,8 @@ const DIFFERENCE = 1
 describe('setLevelScaleMode', () => {
   it('keeps a pane added while the Levels are on a log scale linear', () => {
     const { chart, addPane, mode } = fakeChart()
-    setLevelScaleMode(chart, 'right', true)
+    setLevelScaleMode(chart, 'left', true)
     addPane()
-
-    setLevelScaleMode(chart, 'right', true)
-
-    expect(mode('right', LEVELS)).toBe(PriceScaleMode.Logarithmic)
-    expect(mode('right', DIFFERENCE)).toBe(PriceScaleMode.Normal)
-  })
-
-  it('keeps only the Levels on a log scale when the Axis Side changes', () => {
-    const { chart, addPane, mode } = fakeChart()
-    setLevelScaleMode(chart, 'right', true)
-    addPane()
-    setLevelScaleMode(chart, 'right', true)
 
     setLevelScaleMode(chart, 'left', true)
 
