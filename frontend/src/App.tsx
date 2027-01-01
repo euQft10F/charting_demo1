@@ -16,6 +16,7 @@ export default function App() {
   // One Axis Side for every chart; not persisted, so it resets on reload.
   const [axisSide, setAxisSide] = useState<AxisSide>(DEFAULT_AXIS_SIDE)
   const [shownUpload, setShownUpload] = useState<UploadRoles | null>(null)
+  const cardProps = indices.data && { indices: indices.data.indices, axisSide, shownUpload }
 
   return (
     <div className="min-h-svh">
@@ -29,20 +30,15 @@ export default function App() {
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
         {/* A failed reload keeps the page, and with it any upload still being put together. */}
-        {indices.data ? (
+        {cardProps ? (
           <>
-            <ComparisonCard
-              indices={indices.data.indices}
-              axisSide={axisSide}
-              shownUpload={shownUpload}
-              onAxisSideChange={setAxisSide}
-            />
-            <DrawdownCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
-            <DrawdownPeriodsCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
-            <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
-            <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} shownUpload={shownUpload} />
+            <ComparisonCard {...cardProps} onAxisSideChange={setAxisSide} />
+            <DrawdownCard {...cardProps} />
+            <DrawdownPeriodsCard {...cardProps} />
+            <PerformanceBucketsCard {...cardProps} />
+            <DrawdownPerformanceCard {...cardProps} />
             <UploaderCard
-              indices={indices.data.indices}
+              indices={cardProps.indices}
               // Copied, so that showing the same upload again applies it again.
               onShowInCharts={(upload) => setShownUpload([...upload])}
             />

@@ -52,11 +52,8 @@ class UploadStore:
             owned = self._by_owner.get(owner, {})
             if name not in owned:
                 return False
-            # Replaced, not changed, as `get` may have handed it out.
-            rest = {n: levels for n, levels in owned.items() if n != name}
-            if rest:
-                self._by_owner[owner] = rest
-            else:
+            del owned[name]
+            if not owned:
                 del self._by_owner[owner]
             return True
 

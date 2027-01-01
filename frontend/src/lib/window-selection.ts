@@ -102,15 +102,15 @@ export function useWindowSelection(indices: IndexInfo[], shownUpload: UploadRole
     typed: { start: '', end: '' },
   }))
   // The upload last applied, by identity: showing it again makes a new one.
-  const [applied, setApplied] = useState(shownUpload)
-  if (shownUpload !== applied) {
-    setApplied(shownUpload)
+  const [appliedUpload, setAppliedUpload] = useState(shownUpload)
+  if (shownUpload !== appliedUpload) {
+    setAppliedUpload(shownUpload)
     if (shownUpload) setState((current) => applyUpload(current, shownUpload))
   }
   // The list of Indices the selection was last checked against: it changes on uploading and deleting.
-  const [checked, setChecked] = useState(indices)
-  if (indices !== checked) {
-    setChecked(indices)
+  const [checkedIndices, setCheckedIndices] = useState(indices)
+  if (indices !== checkedIndices) {
+    setCheckedIndices(indices)
     setState((current) => repairSelection(current, indices))
   }
   const setSelection = (next: WindowSelection) => setState(withUsableDates(next, indices))

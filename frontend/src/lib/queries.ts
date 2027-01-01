@@ -28,7 +28,8 @@ import { rebase } from '@/lib/comparison'
 import { withSlots, type SlottedStrategy } from '@/lib/strategies'
 import { cutToWindow, type DateRange, type IndexLevels, type WindowChoice } from '@/lib/window'
 
-// A chart's query key is its kind, then the names of the Indices its data is of, then the rest.
+/** A chart's query key: its kind, then the names of the Indices its data is of, then the rest. */
+const chartKey = <T extends unknown[]>(kind: string, names: string[], ...rest: T) => [kind, names, ...rest] as const
 
 /** The chart data that holds any of the named Indices. */
 function chartDataOf(names: string[]): QueryFilters {
@@ -63,24 +64,35 @@ export function createQueryClient(): QueryClient {
 /** Performance Bucket means for a Benchmark, its Strategies and a resolved Window; computed by the backend. */
 export function usePerformanceBuckets(request: PerformanceBucketsRequest) {
   return useQuery({
-    queryKey: ['performance-buckets', [request.benchmark, ...request.strategies], request],
+    queryKey: chartKey('performance-buckets', [request.benchmark, ...request.strategies], request),
     queryFn: ({ signal }) => fetchPerformanceBuckets(request, signal),
     placeholderData: keepPreviousData,
   })
 }
 
 /**
- * The list of Indices. Chart data of one that has left the list is dropped, as its name can be used
- * again for other data.
+ * Drops chart data that may no longer hold now that the list is `next`: all of an Index that has left
+ * it, and that of every upload, whose name may have been given other data since, from another tab or
+ * after a restart of the backend. Data of an upload on show is fetched afresh behind it.
  */
+function dropOutdated(client: QueryClient, previous: IndicesResponse | undefined, next: IndicesResponse) {
+  const listed = new Set(next.indices.map((i) => i.name))
+  const gone = previous?.indices.map((i) => i.name).filter((name) => !listed.has(name)) ?? []
+  client.removeQueries(chartDataOf(gone))
+  const uploads = chartDataOf(next.indices.filter((i) => i.uploaded).map((i) => i.name))
+  client.removeQueries({ ...uploads, type: 'inactive' })
+  void client.invalidateQueries({ ...uploads, type: 'active' })
+}
+
+const INDICES_KEY = ['indices']
+
+/** The list of Indices. */
 export const indicesQuery = queryOptions({
-  queryKey: ['indices'],
+  queryKey: INDICES_KEY,
   queryFn: async ({ signal, client }) => {
-    const previous = client.getQueryData<IndicesResponse>(['indices'])
+    const previous = client.getQueryData<IndicesResponse>(INDICES_KEY)
     const next = await fetchIndices(signal)
-    const listed = new Set(next.indices.map((i) => i.name))
-    const gone = previous?.indices.map((i) => i.name).filter((name) => !listed.has(name))
-    if (gone?.length) client.removeQueries(chartDataOf(gone))
+    dropOutdated(client, previous, next)
     return next
   },
 })
@@ -94,6 +106,16 @@ function useReloadIndices() {
   return () => queryClient.invalidateQueries({ queryKey: indicesQuery.queryKey })
 }
 
+/** Adds the entries of newly stored uploads to the list, so that they are on it even if reloading fails. */
+export async function listUploaded(client: QueryClient, added: IndexInfo[]) {
+  // A reload already under way may have been answered before they were stored.
+  await client.cancelQueries({ queryKey: indicesQuery.queryKey })
+  const names = new Set(added.map((i) => i.name))
+  client.setQueryData(indicesQuery.queryKey, (list) => {
+    return list && { indices: [...list.indices.filter((i) => !names.has(i.name)), ...added] }
+  })
+}
+
 /** Uploads Indices; the list of Indices is reloaded whether the backend takes them or not. */
 export function useUploadIndices() {
   const queryClient = useQueryClient()
@@ -102,11 +124,10 @@ export function useUploadIndices() {
     mutationFn: uploadIndices,
     // Fail at once without a connection, rather than wait for one.
     networkMode: 'always',
-    onSuccess: ({ indices }) => {
-      // Any data held under these names is of an Index since lost, unnoticed, such as in a restart.
-      void queryClient.resetQueries(chartDataOf(indices.map((i) => i.name)))
-      // The new Indices are on offer everywhere by the time the upload counts as done.
-      return reloadIndices()
+    // The new Indices are on offer everywhere by the time the upload counts as done.
+    onSuccess: async ({ indices }) => {
+      await listUploaded(queryClient, indices)
+      await reloadIndices()
     },
     // A name may have been rejected as taken elsewhere, such as in another tab. Not awaited, so that
     // the failure shows at once.
@@ -134,7 +155,7 @@ function toIndexLevels({ dates, series: [benchmark, ...strategies] }: LevelsResp
 
 /** The Levels of the named Indices, the Benchmark first. */
 export function levelsQuery(names: string[]) {
-  return queryOptions({ queryKey: ['levels', names], queryFn: ({ signal }) => fetchLevels(names, signal) })
+  return queryOptions({ queryKey: chartKey('levels', names), queryFn: ({ signal }) => fetchLevels(names, signal) })
 }
 
 /**
@@ -180,7 +201,7 @@ export function useWindowLevels(
 /** Drawdowns of the Benchmark and Strategies over a Window; the backend calculates them. */
 export function useDrawdowns(benchmark: string, strategies: string[], range: DateRange) {
   return useQuery({
-    queryKey: ['drawdowns', [benchmark, ...strategies], range.start, range.end],
+    queryKey: chartKey('drawdowns', [benchmark, ...strategies], range.start, range.end),
     queryFn: ({ signal }) => fetchDrawdowns(benchmark, strategies, range, signal),
     placeholderData: keepPreviousData,
   })
@@ -193,7 +214,7 @@ export function useDrawdowns(benchmark: string, strategies: string[], range: Dat
  */
 export function useDrawdownPeriods(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-periods', [benchmark, ...strategies], range.start, range.end, n],
+    queryKey: chartKey('drawdown-periods', [benchmark, ...strategies], range.start, range.end, n),
     queryFn: ({ signal }) => fetchDrawdownPeriods(benchmark, strategies, range, n, signal),
   })
 }
@@ -201,7 +222,7 @@ export function useDrawdownPeriods(benchmark: string, strategies: string[], rang
 /** Benchmark and Strategy returns over the Benchmark's `n` deepest Drawdown Periods; the backend calculates them. */
 export function useDrawdownPerformance(benchmark: string, strategies: string[], range: DateRange, n: number) {
   return useQuery({
-    queryKey: ['drawdown-performance', [benchmark, ...strategies], range.start, range.end, n],
+    queryKey: chartKey('drawdown-performance', [benchmark, ...strategies], range.start, range.end, n),
     queryFn: ({ signal }) => fetchDrawdownPerformance(benchmark, strategies, range, n, signal),
     placeholderData: keepPreviousData,
   })

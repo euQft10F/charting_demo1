@@ -84,7 +84,7 @@ export class UnknownIndexError extends Error {}
 async function accepted(res: Response): Promise<Response> {
   if (res.ok) return res
   const detail = await res.json().then((b: { detail?: unknown }) => b.detail, () => undefined)
-  // The backend answers 404 only for an Index that it doesn't have.
+  // The backend answers 404 only for a name that it can't chart, or can't delete.
   if (typeof detail === 'string') throw new (res.status === 404 ? UnknownIndexError : Error)(detail)
   // A proxy in front of the backend, such as the dev server's, answers for it when it is down.
   throw new Error([502, 503, 504].includes(res.status) ? UNREACHABLE : `Request failed (${res.status})`)

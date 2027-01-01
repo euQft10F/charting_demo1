@@ -10,7 +10,6 @@ import { useDeleteIndex } from '@/lib/queries'
 /** The uploaded Indices there are, each with its dates and a button to delete it. */
 export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
   const headingId = useId()
-  const section = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const deletion = useDeleteIndex()
   const [deleted, setDeleted] = useState<string | null>(null)
@@ -22,9 +21,9 @@ export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
     deletion.mutate(name, {
       onSuccess: () => {
         setDeleted(name)
-        // The button that had the focus is gone; leave it alone if it has moved elsewhere.
+        // The button that had the focus is gone, or about to be; leave it alone if it has moved on.
         const focused = document.activeElement
-        if (focused === document.body || section.current?.contains(focused)) {
+        if (focused === document.body || focused?.getAttribute('aria-label') === `Delete ${name}`) {
           heading.current?.focus({ preventScroll: true })
         }
       },
@@ -32,7 +31,7 @@ export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
   }
 
   return (
-    <section ref={section} aria-labelledby={headingId} className="flex flex-col gap-2">
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h3 ref={heading} id={headingId} tabIndex={-1} className="font-medium outline-none">
         Your uploads
       </h3>
