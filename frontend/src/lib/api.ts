@@ -77,6 +77,14 @@ export type DrawdownPeriod = DrawdownPeriodsResponse['periods'][number]
 
 const UNREACHABLE = 'Could not reach the backend. Check your connection and try again.'
 
+/** `fetch`, saying in words when there is no answer at all; a cancelled request stays cancelled. */
+function request(path: string, init: RequestInit): Promise<Response> {
+  return fetch(path, init).catch((error: unknown) => {
+    if (init.signal?.aborted) throw error
+    throw new Error(UNREACHABLE)
+  })
+}
+
 /** The response's body, or an error saying why the backend refused. */
 async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
   if (!res.ok) {
@@ -89,7 +97,7 @@ async function readJson<T>(res: Response, schema: z.ZodType<T>): Promise<T> {
 }
 
 async function getJson<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
-  return readJson(await fetch(path, { signal }), schema)
+  return readJson(await request(path, { signal }), schema)
 }
 
 /** Query parameters: `query`'s, and a repeated `strategy` for each of the `strategies`. */
@@ -112,12 +120,10 @@ export async function uploadIndices(indices: UploadedIndex[]): Promise<IndicesRe
       values: levels.map((l) => l.value),
     })),
   }
-  const res = await fetch('/api/indices', {
+  const res = await request('/api/indices', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }).catch(() => {
-    throw new Error(UNREACHABLE)
   })
   return readJson(res, indicesResponseSchema)
 }

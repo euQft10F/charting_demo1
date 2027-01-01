@@ -54,7 +54,7 @@ class UploadIndex(BaseModel):
 
     @model_validator(mode="after")
     def has_usable_levels(self) -> UploadIndex:
-        index = f"“{self.name}”"
+        index = quoted([self.name])
         if len(self.dates) != len(self.values):
             raise ValueError(f"{index} has {len(self.dates)} dates but {len(self.values)} Levels.")
         if len(self.dates) < 2:

@@ -27,6 +27,11 @@ it('aborts its request when the signal given to a fetcher is aborted', async () 
   await expect(request).rejects.toMatchObject({ name: 'AbortError' })
 })
 
+it('says in words that a connection is lost while loading, too', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+  await expect(fetchIndices(new AbortController().signal)).rejects.toThrow('Could not reach the backend.')
+})
+
 describe('uploadIndices', () => {
   const fund = {
     name: 'Fund',

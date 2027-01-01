@@ -26,17 +26,17 @@ class Catalogue:
     def __init__(self, built_in: pd.DataFrame, uploads: dict[str, pd.Series]) -> None:
         """`built_in` holds one column of Levels per Index, NaN on the days it has none; `uploads`
         are one Owner's Indices, each one's Levels in date order, named after it."""
-        self._built_in = built_in
-        self._uploads = uploads
+        built_in_levels = {str(name): levels.dropna() for name, levels in built_in.items()}
+        # No upload can take a built-in Index's name, so neither hides the other.
+        self._levels = built_in_levels | uploads
+        self._uploaded = frozenset(uploads)
 
     def entries(self) -> list[IndexInfo]:
         """Every Index that can be charted, with its own dates."""
-        built_in = [
-            entry(str(name), levels.dropna(), uploaded=False)
-            for name, levels in self._built_in.items()
+        return [
+            entry(name, levels, uploaded=name in self._uploaded)
+            for name, levels in self._levels.items()
         ]
-        uploaded = [entry(n, levels, uploaded=True) for n, levels in self._uploads.items()]
-        return built_in + uploaded
 
     def levels(self, names: list[str]) -> pd.DataFrame:
         """The Levels of the named Indices on their Shared Days, one column each.
@@ -44,10 +44,7 @@ class Catalogue:
         Nothing is filled in. A repeated name gets one column; no Shared Days gives no rows.
         """
         names = list(dict.fromkeys(names))
-        unknown = [n for n in names if n not in self._built_in.columns and n not in self._uploads]
+        unknown = [n for n in names if n not in self._levels]
         if unknown:
             raise UnknownIndex(unknown)
-        levels = [
-            self._uploads[n] if n in self._uploads else self._built_in[n].dropna() for n in names
-        ]
-        return pd.concat(levels, axis=1, join="inner")
+        return pd.concat([self._levels[n] for n in names], axis=1, join="inner")

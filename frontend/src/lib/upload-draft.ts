@@ -95,9 +95,9 @@ export interface UploadedIndex {
 
 export const MAX_SOURCES = 6
 // Keep in step with MAX_LEVELS in backend/app/schemas.py.
-export const MAX_LEVELS = 20_000
+const MAX_LEVELS = 20_000
 // Keep in step with MAX_UPLOADS_PER_OWNER in backend/app/uploads.py.
-export const MAX_UPLOADS_PER_OWNER = 10
+const MAX_UPLOADS_PER_OWNER = 10
 export const MAX_SOURCE_BYTES = 5 * 1024 * 1024
 /** `MAX_SOURCE_BYTES` to show. */
 export const SOURCE_SIZE_LIMIT = `${MAX_SOURCE_BYTES / 1024 / 1024} MB`
