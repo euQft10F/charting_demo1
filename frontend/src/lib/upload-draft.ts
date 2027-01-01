@@ -1,3 +1,4 @@
+import type { IndexInfo } from '@/lib/api'
 import { MAX_STRATEGIES } from '@/lib/strategies'
 import type { DateOrder } from '@/lib/upload-cells'
 import { readSource, withDates, type ReadColumn, type ReadSource } from '@/lib/upload-source'
@@ -65,13 +66,20 @@ export interface UploadSource {
   columns: UploadColumn[]
 }
 
+/** What a draft needs to know of an Index there already is. */
+export type ExistingIndex = Pick<IndexInfo, 'name' | 'uploaded'>
+
 /** Everything the interface shows. Plain immutable data. */
 export interface UploadDraft {
   /** Names an upload may not reuse: those of every Index there already is. */
   takenNames: string[]
+  /** How many of those the Owner uploaded. */
+  uploadedCount: number
   sources: UploadSource[]
-  /** Problems across sources: no column included, no shared dates. */
+  /** Problems across sources: no column included, no shared dates, too many uploads. */
   errors: UploadMessage[]
+  /** Those of `errors` that the dates cause, kept to be reused while the dates stay as they are. */
+  dateErrors: UploadMessage[]
   /** Warnings across sources: partial overlap. */
   warnings: UploadMessage[]
   /** The dates every included column shares; null when there are none. */
@@ -87,6 +95,10 @@ export interface UploadedIndex {
 }
 
 export const MAX_SOURCES = 6
+// Keep in step with MAX_LEVELS in backend/app/schemas.py.
+export const MAX_LEVELS = 20_000
+// Keep in step with MAX_UPLOADS_PER_OWNER in backend/app/uploads.py.
+export const MAX_UPLOADS_PER_OWNER = 10
 export const MAX_SOURCE_BYTES = 5 * 1024 * 1024
 /** `MAX_SOURCE_BYTES` to show. */
 export const SOURCE_SIZE_LIMIT = `${MAX_SOURCE_BYTES / 1024 / 1024} MB`
@@ -102,8 +114,14 @@ const sourcesOf = (draft: UploadDraft) => draft.sources as ReadSource[]
 
 const columnsOf = (sources: ReadSource[]) => sources.flatMap((source) => source.columns)
 
-export function createDraft(takenNames: string[]): UploadDraft {
-  return { takenNames, sources: [], errors: [], warnings: [], overlap: null, canSubmit: false }
+/** The parts of a draft that come from the Indices there are. */
+function fromExisting(existing: ExistingIndex[]): Pick<UploadDraft, 'takenNames' | 'uploadedCount'> {
+  return { takenNames: existing.map((i) => i.name), uploadedCount: existing.filter((i) => i.uploaded).length }
+}
+
+export function createDraft(existing: ExistingIndex[]): UploadDraft {
+  const unchecked = { errors: [], dateErrors: [], warnings: [], overlap: null, canSubmit: false }
+  return { ...fromExisting(existing), sources: [], ...unchecked }
 }
 
 /** The dates that every column has, from Levels in date order. */
@@ -158,13 +176,18 @@ function checkSources(sources: ReadSource[], takenNames: string[]): ReadSource[]
     if (taken.has(key)) return 'There is already an Index with this name: choose another.'
     return (uses.get(key) ?? 0) > 1 ? 'Another column has the same name.' : null
   }
+  const lengthProblem = ({ levels }: ReadColumn): UploadMessage | null => {
+    if (levels.length <= MAX_LEVELS) return null
+    const [count, max] = [levels.length, MAX_LEVELS].map((n) => n.toLocaleString('en'))
+    return { text: `${count} Levels, but an Index can have at most ${max}: shorten the series or exclude the column.` }
+  }
   const checkColumn = (column: ReadColumn): ReadColumn => {
     if (!isIncluded(column)) return { ...column, errors: [], warnings: [] }
     const name = column.name.trim()
     const place = (message: UploadMessage) => (name ? { ...message, column: name } : message)
     const problem = nameProblem(name)
     const ofName = problem ? { text: problem } : null
-    const errors = [ofName, column.problem, column.levelProblem].filter((m) => m !== null)
+    const errors = [ofName, column.problem, column.levelProblem, lengthProblem(column)].filter((m) => m !== null)
     return { ...column, errors: errors.map(place), warnings: column.remarks.map(place) }
   }
   return sources.map((source) => {
@@ -180,41 +203,57 @@ function checkSources(sources: ReadSource[], takenNames: string[]): ReadSource[]
 }
 
 /** Checks the included columns against each other's dates. */
-function compareDates(sources: ReadSource[]): Pick<UploadDraft, 'errors' | 'warnings' | 'overlap'> {
+function compareDates(sources: ReadSource[]): Pick<UploadDraft, 'dateErrors' | 'warnings' | 'overlap'> {
   const included = columnsOf(sources).filter(isIncluded)
   if (!included.length) {
-    const errors = sources.length ? [{ text: 'Include at least one column.' }] : []
-    return { errors, warnings: [], overlap: null }
+    const dateErrors = sources.length ? [{ text: 'Include at least one column.' }] : []
+    return { dateErrors, warnings: [], overlap: null }
   }
   const dates = sharedDates(included)
   if (!dates.length) {
     // A column without Levels says so itself.
     const areAllFilled = included.every((c) => c.levels.length > 0)
-    const errors = areAllFilled ? [{ text: 'The included columns share no dates, so they can’t be compared.' }] : []
-    return { errors, warnings: [], overlap: null }
+    const dateErrors = areAllFilled ? [{ text: 'The included columns share no dates, so they can’t be compared.' }] : []
+    return { dateErrors, warnings: [], overlap: null }
   }
   const overlap = { start: dates[0], end: dates[dates.length - 1] }
   const isPartial = included.some(({ levels }) => {
     return levels[0].date < overlap.start || levels[levels.length - 1].date > overlap.end
   })
   const warnings = isPartial ? [{ text: 'The included columns only partly overlap in time.' }] : []
-  return { errors: [], warnings, overlap }
+  return { dateErrors: [], warnings, overlap }
+}
+
+/** Blocks an upload that would take the Owner over their limit, saying how many columns to leave out. */
+function checkUploadLimit(sources: ReadSource[], uploadedCount: number): UploadMessage[] {
+  const included = columnsOf(sources).filter(isIncluded).length
+  const room = Math.max(MAX_UPLOADS_PER_OWNER - uploadedCount, 0)
+  if (included <= room) return []
+  const text = room
+    ? `You can keep at most ${MAX_UPLOADS_PER_OWNER} uploaded Indices and already have ${uploadedCount}: exclude ${included - room} of the ${included} columns.`
+    : `You already have ${uploadedCount} uploaded Indices, the most you can keep, so no more can be uploaded.`
+  return [{ text }]
 }
 
 /** The draft with these sources, checked afresh. Renaming leaves the dates alone, so they needn't be compared again. */
 function withSources(draft: UploadDraft, sources: ReadSource[], { datesChanged = true } = {}): UploadDraft {
   const checked = checkSources(sources, draft.takenNames)
-  const { errors, warnings, overlap } = datesChanged ? compareDates(checked) : draft
+  const { dateErrors, warnings, overlap } = datesChanged ? compareDates(checked) : draft
+  const errors = [...dateErrors, ...checkUploadLimit(checked, draft.uploadedCount)]
   const columns = columnsOf(checked)
   const isBlocked = [{ errors }, ...checked, ...columns].some((part) => part.errors.length > 0)
-  return { ...draft, sources: checked, errors, warnings, overlap, canSubmit: columns.some(isIncluded) && !isBlocked }
+  const canSubmit = columns.some(isIncluded) && !isBlocked
+  return { ...draft, sources: checked, errors, dateErrors, warnings, overlap, canSubmit }
 }
 
-/** The draft checked against the names that are taken now; the draft itself when they haven't changed. */
-export function withTakenNames(draft: UploadDraft, takenNames: string[]): UploadDraft {
+/** The draft checked against the Indices there are now; the draft itself when nothing it needs of them has changed. */
+export function withExisting(draft: UploadDraft, existing: ExistingIndex[]): UploadDraft {
+  const next = fromExisting(existing)
   const isSame =
-    takenNames.length === draft.takenNames.length && takenNames.every((name, i) => name === draft.takenNames[i])
-  return isSame ? draft : withSources({ ...draft, takenNames }, sourcesOf(draft), { datesChanged: false })
+    next.uploadedCount === draft.uploadedCount &&
+    next.takenNames.length === draft.takenNames.length &&
+    next.takenNames.every((name, i) => name === draft.takenNames[i])
+  return isSame ? draft : withSources({ ...draft, ...next }, sourcesOf(draft), { datesChanged: false })
 }
 
 /** Gives new columns their starting roles, guessed from their names, leaving the earlier columns' roles in place. */

@@ -34,7 +34,7 @@ export default function App() {
             <DrawdownPeriodsCard indices={indices.data.indices} axisSide={axisSide} />
             <PerformanceBucketsCard indices={indices.data.indices} axisSide={axisSide} />
             <DrawdownPerformanceCard indices={indices.data.indices} axisSide={axisSide} />
-            <UploaderCard takenNames={indices.data.indices.map((i) => i.name)} />
+            <UploaderCard indices={indices.data.indices} />
           </>
         ) : indices.isError ? (
           <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>

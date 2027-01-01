@@ -12,16 +12,16 @@ import { UploadMessages } from '@/components/upload/upload-messages'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useFileDrop } from '@/hooks/use-file-drop'
 import { useUploadDraft } from '@/hooks/use-upload-draft'
-import { toUploadedIndices } from '@/lib/upload-draft'
+import { toUploadedIndices, type ExistingIndex } from '@/lib/upload-draft'
 
 interface UploaderCardProps {
-  /** Names an upload may not reuse: those of every Index there is. */
-  takenNames: string[]
+  /** Every Index there is, which an upload is checked against. */
+  indices: ExistingIndex[]
 }
 
 /** Uploading Indices of one's own: adding data, the sources and the columns, all visible at once. */
-export function UploaderCard({ takenNames }: UploaderCardProps) {
-  const upload = useUploadDraft(takenNames)
+export function UploaderCard({ indices }: UploaderCardProps) {
+  const upload = useUploadDraft(indices)
   const { draft, status, isReading } = upload
   const isEditing = status === 'editing'
   const content = useRef<HTMLFieldSetElement>(null)

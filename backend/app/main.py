@@ -25,7 +25,7 @@ from app.schemas import (
     Series,
     UploadRequest,
 )
-from app.uploads import NameTaken, UploadStore, get_upload_store
+from app.uploads import UploadRefused, UploadStore, get_upload_store
 
 
 @asynccontextmanager
@@ -63,8 +63,8 @@ def unknown_index(request: Request, error: UnknownIndex) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=404)
 
 
-@app.exception_handler(NameTaken)
-def name_taken(request: Request, error: NameTaken) -> JSONResponse:
+@app.exception_handler(UploadRefused)
+def upload_refused(request: Request, error: UploadRefused) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=409)
 
 

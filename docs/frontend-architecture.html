@@ -155,7 +155,7 @@ flowchart TB
   &lt;DrawdownPeriodsCard&gt;
   &lt;PerformanceBucketsCard&gt;  → &lt;BarsCard&gt; → &lt;BarChart&gt;
   &lt;DrawdownPerformanceCard&gt; → &lt;BarsCard&gt; → &lt;BarChart&gt;
-  &lt;UploaderCard takenNames&gt;         <span class="c">see Uploading</span></pre>
+  &lt;UploaderCard indices&gt;            <span class="c">see Uploading</span></pre>
     <div>
       <h3 style="margin-top:0">ChartCard states</h3>
       <div class="scroll">
@@ -274,7 +274,7 @@ flowchart LR
   </pre>
   <div class="grid">
     <div class="tile blue"><b>lib/upload-draft.ts</b><p>The draft is plain immutable data. Every action returns a new one with its messages and whether it can be submitted.</p></div>
-    <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken since are flagged.</p></div>
+    <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken, and uploads made, since are counted in.</p></div>
     <div class="tile amber"><b>In the charts at once</b><p>The list of Indices is reloaded before the upload counts as done, so every card offers the new names. No card's selection changes.</p></div>
   </div>
 </section>
