@@ -17,6 +17,22 @@ import { CHART_THEME, withOpacity } from '@/lib/colors'
 export const toData = (dates: string[], values: number[]) =>
   dates.map((time, i) => ({ time, value: values[i] }))
 
+/**
+ * How the axis of a chart's Levels prints them: two decimals, except that below 1 it takes as many as
+ * show four significant digits of the smallest Level, so that tiny Levels don't read as 0. `levels` is
+ * one list per series on the axis; the format goes on all of them.
+ */
+export function levelPriceFormat(levels: number[][]) {
+  const smallest = levels.reduce((low, values) => values.reduce((a, b) => Math.min(a, b), low), Infinity)
+  // 100 is the most `toFixed` takes.
+  const precision = smallest < 1 ? Math.min(Math.ceil(-Math.log10(smallest)) + 3, 100) : 2
+  return {
+    type: 'custom' as const,
+    minMove: 10 ** -precision,
+    formatter: (level: number) => level.toFixed(level !== 0 && Math.abs(level) < 1 ? precision : 2),
+  }
+}
+
 /** The themed chart every Lightweight Charts chart starts from; `scale` applies to both value axes. */
 export function themedChartOptions(scale: DeepPartial<PriceScaleOptions> = {}): DeepPartial<ChartOptions> {
   return {

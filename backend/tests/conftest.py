@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.data import get_dataset
 from app.main import app
+from app.uploads import get_upload_store
 from tests.helpers import ClientFor
 
 
@@ -21,6 +22,12 @@ def dataset() -> pd.DataFrame:
         },
         index=dates,
     )
+
+
+@pytest.fixture(autouse=True)
+def empty_upload_store() -> None:
+    """The real store, emptied for each test."""
+    get_upload_store.cache_clear()
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -6,16 +6,23 @@ import { SelectItem } from '@/components/ui/select'
 import { SegmentedField } from '@/components/segmented-field'
 import { SelectField } from '@/components/select-field'
 import { StrategiesField } from '@/components/strategies-field'
-import type { IndicesResponse } from '@/lib/api'
-import { chooseBenchmark } from '@/lib/strategies'
-import { customWindowErrors, WINDOW_CHOICES, type DateRange } from '@/lib/window'
+import type { IndexInfo } from '@/lib/api'
+import { chooseBenchmark, selectedNames } from '@/lib/strategies'
+import {
+  availableRange,
+  customWindowErrors,
+  listedSpan,
+  WINDOW_CHOICES,
+  type DateRange,
+  type WindowChoice,
+} from '@/lib/window'
 import type { WindowSelection } from '@/lib/window-selection'
 
 interface WindowFieldsProps {
   value: WindowSelection
   onChange: (selection: WindowSelection) => void
-  /** The Indices on offer, and the dates they cover, which bound a Custom Window. */
-  history: IndicesResponse
+  /** The Indices on offer. The dates of the selected ones bound a Custom Window. */
+  indices: IndexInfo[]
   /** Offer "None" for the Benchmark, which the selection holds as an empty string. */
   optionalBenchmark?: boolean
 }
@@ -23,8 +30,21 @@ interface WindowFieldsProps {
 /** Select items can't have an empty value, so a "None" Benchmark travels as this stand-in. */
 const NONE = '__none__'
 
-export function WindowFields({ value, onChange, history, optionalBenchmark = false }: WindowFieldsProps) {
+export function WindowFields({ value, onChange, indices, optionalBenchmark = false }: WindowFieldsProps) {
   const id = useId()
+  const names = indices.map((i) => i.name)
+  const selected = selectedNames(value)
+
+  /**
+   * Chosen for the first time, a Custom Window starts as the whole of the selection's history. Choosing
+   * it again starts from the dates it last had.
+   */
+  const choosePreset = (preset: WindowChoice['preset']) => {
+    let { start, end } = value.window
+    // In date order even when the selected Indices have no Shared Days.
+    if (preset === 'Custom' && !start) [start, end] = Object.values(listedSpan(indices, selected)).sort()
+    onChange({ ...value, window: { preset, start, end }, typed: { start, end } })
+  }
   return (
     <div className="flex flex-wrap items-start gap-3">
       <SelectField
@@ -37,7 +57,7 @@ export function WindowFields({ value, onChange, history, optionalBenchmark = fal
         }}
       >
         {optionalBenchmark && <SelectItem value={NONE}>None</SelectItem>}
-        {history.indices.map((i) => (
+        {names.map((i) => (
           // Disabled when choosing it would leave no Strategy.
           <SelectItem key={i} value={i} disabled={!chooseBenchmark(value, i)}>
             {i}
@@ -48,7 +68,7 @@ export function WindowFields({ value, onChange, history, optionalBenchmark = fal
         <FieldLabel htmlFor={`${id}-strategies`}>Strategies</FieldLabel>
         <StrategiesField
           id={`${id}-strategies`}
-          indices={history.indices.filter((i) => i !== value.benchmark)}
+          indices={names.filter((i) => i !== value.benchmark)}
           slots={value.strategies}
           onChange={(strategies) => onChange({ ...value, strategies })}
         />
@@ -57,13 +77,13 @@ export function WindowFields({ value, onChange, history, optionalBenchmark = fal
         label="Window"
         options={WINDOW_CHOICES}
         value={value.window.preset}
-        onChange={(preset) => onChange({ ...value, window: { ...value.window, preset } })}
+        onChange={choosePreset}
       />
       {value.window.preset === 'Custom' && (
         <CustomWindowFields
-          value={value.window}
-          available={history}
-          onChange={(dates) => onChange({ ...value, window: { preset: 'Custom', ...dates } })}
+          value={value.typed}
+          available={availableRange(indices, selected)}
+          onChange={(typed) => onChange({ ...value, typed })}
         />
       )}
     </div>
@@ -71,20 +91,17 @@ export function WindowFields({ value, onChange, history, optionalBenchmark = fal
 }
 
 interface CustomWindowFieldsProps {
+  /** The dates as typed. */
   value: DateRange
-  available: DateRange
-  /** Called only with dates that can be used. */
-  onChange: (dates: DateRange) => void
+  /** The history of the selected Indices; null when it is empty. */
+  available: DateRange | null
+  onChange: (typed: DateRange) => void
 }
 
-/**
- * The From and To dates of a Custom Window. Holds the dates as typed and shows why they can't be used;
- * the chart keeps the last valid Custom Window until they can.
- */
+/** The From and To dates of a Custom Window, and why they can't be used. */
 function CustomWindowFields({ value, available, onChange }: CustomWindowFieldsProps) {
   const id = useId()
-  const [draft, setDraft] = useState<DateRange>({ start: value.start, end: value.end })
-  const errors = customWindowErrors(draft, available)
+  const errors = customWindowErrors(value, available)
   return (['start', 'end'] as const).map((bound) => (
     <Field key={bound} className="w-40" data-invalid={!!errors[bound]}>
       <FieldLabel htmlFor={`${id}-${bound}`}>{bound === 'start' ? 'From' : 'To'}</FieldLabel>
@@ -92,12 +109,8 @@ function CustomWindowFields({ value, available, onChange }: CustomWindowFieldsPr
         id={`${id}-${bound}`}
         type="date"
         aria-invalid={!!errors[bound]}
-        value={draft[bound]}
-        onChange={(e) => {
-          const next = { ...draft, [bound]: e.target.value }
-          setDraft(next)
-          if (Object.keys(customWindowErrors(next, available)).length === 0) onChange(next)
-        }}
+        value={value[bound]}
+        onChange={(e) => onChange({ ...value, [bound]: e.target.value })}
       />
       <FieldError errors={[errors[bound] ? { message: errors[bound] } : undefined]} />
     </Field>

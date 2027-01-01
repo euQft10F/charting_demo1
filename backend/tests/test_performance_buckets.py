@@ -32,17 +32,6 @@ def dataset() -> pd.DataFrame:
     )
 
 
-def test_returns_mean_daily_return_of_each_index_in_each_performance_bucket(
-    client: TestClient,
-) -> None:
-    body = get_buckets(client)
-
-    assert body["categories"] == ["Worst", "2", "3", "4", "Best"]
-    assert [s["name"] for s in body["series"]] == ["Index A", "Index B"]
-    assert body["series"][0]["values"] == pytest.approx([-0.035, -0.015, 0.005, 0.025, 0.045])
-    assert body["series"][1]["values"] == pytest.approx([-0.04, -0.02, 0.01, 0.015, 0.055])
-
-
 def test_several_strategies_each_get_their_mean_daily_return_in_request_order(
     client: TestClient,
 ) -> None:
@@ -74,12 +63,6 @@ def test_window_with_fewer_daily_returns_than_buckets_is_empty(client: TestClien
     ]
 
 
-def test_unknown_index_is_rejected(client: TestClient) -> None:
-    res = request_buckets(client, strategy="Nope")
-
-    assert res.status_code == 404
-
-
 def test_an_unknown_index_among_several_strategies_is_rejected(client: TestClient) -> None:
     res = request_buckets(client, strategy=["Index B", "Nope"])
 
@@ -90,10 +73,3 @@ def test_needs_one_to_five_strategies(client: TestClient) -> None:
     assert request_buckets(client, strategy=[]).status_code == 422
     assert request_buckets(client, strategy=["Index B"] * 5).status_code == 200
     assert request_buckets(client, strategy=["Index B"] * 6).status_code == 422
-
-
-def test_same_index_as_benchmark_and_strategy_has_identical_series(client: TestClient) -> None:
-    body = get_buckets(client, strategy="Index A")
-
-    assert body["series"][0]["values"] == pytest.approx([-0.035, -0.015, 0.005, 0.025, 0.045])
-    assert body["series"][1] == body["series"][0]

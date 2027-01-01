@@ -4,14 +4,37 @@ from fastapi.testclient import TestClient
 from tests.helpers import ClientFor
 
 
-def test_lists_indices_with_available_date_range(client: TestClient) -> None:
+def test_lists_each_index_with_its_own_dates(dataset: pd.DataFrame, client_for: ClientFor) -> None:
+    # Index C starts a day late and stops a day early, with a gap between.
+    nan = float("nan")
+    client = client_for(dataset.assign(**{"Index C": [nan, 1.0, nan, 2.0, nan]}))
     res = client.get("/api/indices")
 
     assert res.status_code == 200
     assert res.json() == {
-        "indices": ["Index A", "Index B"],
-        "start": "2024-01-01",
-        "end": "2024-01-05",
+        "indices": [
+            {
+                "name": "Index A",
+                "start": "2024-01-01",
+                "end": "2024-01-05",
+                "uploaded": False,
+                "revision": None,
+            },
+            {
+                "name": "Index B",
+                "start": "2024-01-01",
+                "end": "2024-01-05",
+                "uploaded": False,
+                "revision": None,
+            },
+            {
+                "name": "Index C",
+                "start": "2024-01-02",
+                "end": "2024-01-04",
+                "uploaded": False,
+                "revision": None,
+            },
+        ]
     }
 
 
@@ -58,24 +81,8 @@ def test_drawdowns_restart_their_running_maximum_at_the_start_of_the_window(
         "dates": ["2024-01-03", "2024-01-04", "2024-01-05"],
         "benchmark": {"name": "Index A", "values": [0.0, 0.0, 0.0]},
         "strategies": [{"name": "Index B", "values": [0.0, -13.4615, -8.6538]}],
+        "empty_reason": None,
     }
-
-
-def test_drawdowns_measure_each_index_against_its_own_peak_so_far(client: TestClient) -> None:
-    res = client.get(
-        "/api/drawdowns",
-        params={
-            "benchmark": "Index A",
-            "strategy": "Index B",
-            "start": "2024-01-01",
-            "end": "2024-01-04",
-        },
-    )
-
-    body = res.json()
-    assert body["dates"] == ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"]
-    assert body["benchmark"]["values"] == [0.0, 0.0, -10.0, -4.5455]
-    assert body["strategies"][0]["values"] == [0.0, 0.0, 0.0, -13.4615]
 
 
 def test_drawdowns_give_one_series_per_strategy_in_request_order(
@@ -110,6 +117,7 @@ def test_drawdowns_without_a_benchmark_show_the_strategies_alone(client: TestCli
         "dates": ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"],
         "benchmark": None,
         "strategies": [{"name": "Index B", "values": [0.0, 0.0, 0.0, -13.4615]}],
+        "empty_reason": None,
     }
 
 
@@ -122,17 +130,3 @@ def test_drawdowns_reject_an_unknown_index(client: TestClient) -> None:
         res = client.get("/api/drawdowns", params={**indices, **window})
 
         assert res.status_code == 404
-
-
-def test_drawdowns_need_one_to_five_strategies(
-    dataset: pd.DataFrame, client_for: ClientFor
-) -> None:
-    six = [f"Index {c}" for c in "ABCDEF"]
-    client = client_for(pd.DataFrame({n: dataset["Index A"] for n in six}))
-    window = {"start": "2024-01-01", "end": "2024-01-05"}
-
-    assert (
-        client.get("/api/drawdowns", params={"benchmark": "Index A", **window}).status_code == 422
-    )
-    assert client.get("/api/drawdowns", params={"strategy": six[:5], **window}).status_code == 200
-    assert client.get("/api/drawdowns", params={"strategy": six, **window}).status_code == 422

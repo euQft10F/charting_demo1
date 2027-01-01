@@ -10,8 +10,9 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
-import { lineOptions, showSingleAxis, themedChartOptions, toData } from '@/charts/lightweight'
-import { StrategySeries } from '@/charts/strategy-series'
+import { lineOptions, showSingleAxis, themedChartOptions } from '@/charts/lightweight'
+import { StrategySeries, syncLevels } from '@/charts/strategy-series'
+import { useFitOnNewDays } from '@/charts/use-fit-on-new-days'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
@@ -115,19 +116,14 @@ export function DrawdownPeriodsChart({
   }, [axisSide])
 
   useEffect(() => {
-    handles.current!.benchmark.setData(toData(dates, benchmark))
-  }, [dates, benchmark])
-  useEffect(() => {
-    handles.current!.strategies.sync(dates, strategies, axisSide)
-  }, [dates, strategies, axisSide])
+    const h = handles.current!
+    syncLevels(h.benchmark, h.strategies, dates, benchmark, strategies, axisSide)
+  }, [dates, benchmark, strategies, axisSide])
   useEffect(() => {
     handles.current!.bands.setPeriods(periods)
   }, [periods])
 
-  // Refit the time axis only when the Window changes, not on Rebase.
-  useEffect(() => {
-    handles.current!.chart.timeScale().fitContent()
-  }, [dates])
+  useFitOnNewDays(handles, dates)
 
   return <div ref={container} className="h-full w-full" />
 }

@@ -55,29 +55,17 @@ describe('StrategySeries', () => {
     ])
   })
 
-  it('removes only the line of a removed Strategy', () => {
+  it('adds and removes lines only for the Strategies that changed', () => {
     const { chart, lines, live } = fakeChart()
     const series = strategyLines(chart)
     const a = { name: 'A', slot: 0, values: [100, 101] }
     const b = { name: 'B', slot: 1, values: [100, 102] }
     series.sync(dates, [a, b], 'right')
 
-    series.sync(dates, [b], 'right')
+    series.sync(dates, [b, { name: 'C', slot: 2, values: [100, 103] }], 'right')
 
-    expect(lines).toHaveLength(2)
-    expect(live().map((l) => l.options.color)).toEqual([strategyColor(1)])
-  })
-
-  it('adds a line for an added Strategy, keeping the others’ lines', () => {
-    const { chart, lines, live } = fakeChart()
-    const series = strategyLines(chart)
-    const a = { name: 'A', slot: 0, values: [100, 101] }
-    series.sync(dates, [a], 'right')
-
-    series.sync(dates, [a, { name: 'B', slot: 1, values: [100, 102] }], 'right')
-
-    expect(lines).toHaveLength(2)
-    expect(live().map((l) => l.options.color)).toEqual([strategyColor(0), strategyColor(1)])
+    expect(lines).toHaveLength(3)
+    expect(live().map((l) => l.options.color)).toEqual([strategyColor(1), strategyColor(2)])
   })
 
   it('gives a kept line its new values and moves it to a new axis', () => {
@@ -104,5 +92,22 @@ describe('StrategySeries', () => {
     )
 
     expect(lines[0]).toMatchObject({ type: BaselineSeries, pane: 1, options: { topLineColor: strategyColor(3) } })
+  })
+
+  it('removes every line when cleared, and draws fresh ones on the next sync', () => {
+    const { chart, lines, live } = fakeChart()
+    const series = strategyLines(chart)
+    const strategies = [
+      { name: 'A', slot: 0, values: [100, 101] },
+      { name: 'B', slot: 1, values: [100, 102] },
+    ]
+    series.sync(dates, strategies, 'right')
+
+    series.clear()
+    expect(live()).toHaveLength(0)
+
+    series.sync(dates, strategies, 'right')
+    expect(lines).toHaveLength(4)
+    expect(live()).toHaveLength(2)
   })
 })

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { CardProps } from '@/cards/card-props'
-import { tooFewDays } from '@/cards/empty-reason'
+import { levelsEmptyMessage } from '@/cards/empty-reason'
 import { ComparisonChart } from '@/charts/comparison-chart'
 import { ChartCard } from '@/components/chart-card'
 import { LabelledCheckbox } from '@/components/labelled-checkbox'
@@ -17,15 +17,15 @@ interface ComparisonCardProps extends CardProps {
   onAxisSideChange: (side: AxisSide) => void
 }
 
-export function ComparisonCard({ history, axisSide, onAxisSideChange }: ComparisonCardProps) {
-  const { selection, setSelection, benchmark, strategies, range } = useWindowSelection(history)
+export function ComparisonCard({ indices, axisSide, shownUpload, onAxisSideChange }: ComparisonCardProps) {
+  const { selection, setSelection, benchmark, strategies } = useWindowSelection(indices, shownUpload)
   const [rebased, setRebased] = useState(true)
   const [logScale, setLogScale] = useState(false)
   const [showDifference, setShowDifference] = useState(true)
   // The Strategy chosen as the Reference, or null for the Benchmark.
   const [reference, setReference] = useState<string | null>(null)
 
-  const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, range, rebased)
+  const { levels, sliced, shown } = useWindowLevels(benchmark, strategies, selection.window, indices, rebased)
 
   // A Reference Strategy that is no longer selected, or not on show yet, falls back to the Benchmark.
   const position = sliced ? referencePosition(sliced.strategies, reference) : null
@@ -43,7 +43,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       description="Levels of the Benchmark and Strategies over the Window, optionally with each one's Cumulative Difference against the chosen Reference below."
       controls={
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <WindowFields value={selection} onChange={setSelection} history={history} />
+          <WindowFields value={selection} onChange={setSelection} indices={indices} />
           <LabelledCheckbox
             label="Cumulative Difference"
             checked={showDifference}
@@ -70,7 +70,7 @@ export function ComparisonCard({ history, axisSide, onAxisSideChange }: Comparis
       legend={sliced && { benchmark: sliced.benchmark.name, strategies: sliced.strategies }}
       isFetching={levels.isFetching}
       error={levels.error}
-      emptyReason={tooFewDays(sliced?.dates)}
+      emptyReason={levelsEmptyMessage(levels.data?.dates, sliced?.dates)}
     >
       {sliced && shown && differences && strategyComparisons && (
         <ComparisonChart

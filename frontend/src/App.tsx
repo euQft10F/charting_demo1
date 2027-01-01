@@ -5,14 +5,18 @@ import { DrawdownCard } from '@/cards/drawdown-card'
 import { DrawdownPerformanceCard } from '@/cards/drawdown-performance-card'
 import { DrawdownPeriodsCard } from '@/cards/drawdown-periods-card'
 import { PerformanceBucketsCard } from '@/cards/performance-buckets-card'
+import { UploaderCard } from '@/cards/uploader-card'
 import { Spinner } from '@/components/ui/spinner'
 import { DEFAULT_AXIS_SIDE, type AxisSide } from '@/lib/axis-side'
 import { useIndices } from '@/lib/queries'
+import type { UploadRoles } from '@/lib/window-selection'
 
 export default function App() {
   const indices = useIndices()
   // One Axis Side for every chart; not persisted, so it resets on reload.
   const [axisSide, setAxisSide] = useState<AxisSide>(DEFAULT_AXIS_SIDE)
+  const [shownUpload, setShownUpload] = useState<UploadRoles | null>(null)
+  const cardProps = indices.data && { indices: indices.data.indices, axisSide, shownUpload }
 
   return (
     <div className="min-h-svh">
@@ -25,20 +29,26 @@ export default function App() {
         </p>
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-        {indices.isPending ? (
+        {/* A failed reload keeps the page, and with it any upload still being put together. */}
+        {cardProps ? (
+          <>
+            <ComparisonCard {...cardProps} onAxisSideChange={setAxisSide} />
+            <DrawdownCard {...cardProps} />
+            <DrawdownPeriodsCard {...cardProps} />
+            <PerformanceBucketsCard {...cardProps} />
+            <DrawdownPerformanceCard {...cardProps} />
+            <UploaderCard
+              indices={cardProps.indices}
+              // Copied, so that showing the same upload again applies it again.
+              onShowInCharts={(upload) => setShownUpload([...upload])}
+            />
+          </>
+        ) : indices.isError ? (
+          <p className="text-destructive">Could not load the Indices: {indices.error.message}</p>
+        ) : (
           <div className="flex justify-center p-12">
             <Spinner className="size-8 text-primary" />
           </div>
-        ) : indices.isError ? (
-          <p className="text-destructive">Could not reach the backend: {indices.error.message}</p>
-        ) : (
-          <>
-            <ComparisonCard history={indices.data} axisSide={axisSide} onAxisSideChange={setAxisSide} />
-            <DrawdownCard history={indices.data} axisSide={axisSide} />
-            <DrawdownPeriodsCard history={indices.data} axisSide={axisSide} />
-            <PerformanceBucketsCard history={indices.data} axisSide={axisSide} />
-            <DrawdownPerformanceCard history={indices.data} axisSide={axisSide} />
-          </>
         )}
       </main>
     </div>

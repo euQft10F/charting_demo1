@@ -7,8 +7,8 @@ export const WINDOW_CHOICES = [...WINDOW_PRESETS, 'Custom'] as const
 export const DEFAULT_PRESET: WindowPreset = '1Y'
 
 /**
- * A Window as chosen: a preset ending at the latest date, or Custom, which runs from `start` to `end`
- * (presets ignore both). Dates are ISO `YYYY-MM-DD`.
+ * A Window as chosen: a preset ending at the earliest last date, or Custom, which runs from `start` to `end`
+ * (presets ignore both, and both are "" until Custom is first chosen). Dates are ISO `YYYY-MM-DD`.
  */
 export interface WindowChoice {
   preset: (typeof WINDOW_CHOICES)[number]
@@ -28,24 +28,12 @@ export interface IndexLevels {
   strategies: Series[]
 }
 
-/**
- * The Levels a chart shows: the selection's own once every Index has loaded. While a newly selected
- * Index loads, the last complete ones stay on show, though they are of the previous selection; when a
- * request fails there are none, leaving only the error.
- */
-export function levelsOnShow(
-  selection: { data?: IndexLevels; error: Error | null },
-  lastComplete: IndexLevels | undefined,
-): IndexLevels | undefined {
-  return selection.data ?? (selection.error ? undefined : lastComplete)
-}
-
 interface Shift {
   days?: number
   months?: number
 }
 
-/** The Lookback of each preset, counted back from the latest date; Max is the whole history. */
+/** The Lookback of each preset, counted back from the Window's end; Max is all the Shared Days. */
 const LOOKBACK: Record<Exclude<WindowPreset, 'Max'>, Shift> = {
   '1W': { days: -7 },
   '1M': { months: -1 },
@@ -65,7 +53,35 @@ function shift(iso: string, { days = 0, months = 0 }: Shift): string {
   return result.toISOString().slice(0, 10)
 }
 
-/** Resolve a Window to concrete start/end dates within the available history. */
+/** The first and last dates an Index has a Level. */
+export interface IndexDates extends DateRange {
+  name: string
+}
+
+/**
+ * The latest start and the earliest end among the named Indices, so the end comes before the start
+ * when one of them ends before another starts. A name that isn't listed, such as "" for no Benchmark, doesn't count; with
+ * none listed, every Index does.
+ */
+export function listedSpan(indices: IndexDates[], names: string[]): DateRange {
+  const named = indices.filter((i) => names.includes(i.name))
+  const counted = named.length ? named : indices
+  return {
+    start: counted.map((i) => i.start).reduce((latest, date) => (date > latest ? date : latest)),
+    end: counted.map((i) => i.end).reduce((earliest, date) => (date < earliest ? date : earliest)),
+  }
+}
+
+/** The history a selection can chart, latest start to earliest end; null when it is empty. */
+export function availableRange(indices: IndexDates[], names: string[]): DateRange | null {
+  const span = listedSpan(indices, names)
+  return span.start <= span.end ? span : null
+}
+
+/**
+ * Resolve a Window to concrete start/end dates. `available` is the selection's `listedSpan`; where
+ * that is empty, presets give an end before the start, for which the backend finds no Levels.
+ */
 export function resolveWindow({ preset, start, end }: WindowChoice, available: DateRange): DateRange {
   if (preset === 'Custom') return { start, end }
   if (preset === 'Max') return { start: available.start, end: available.end }
@@ -85,17 +101,32 @@ export function sliceLevels(levels: IndexLevels, range: DateRange): IndexLevels 
   }
 }
 
+/**
+ * The Levels in the Window of the Indices they are of. While a newly selected Index loads, those are
+ * still the previous selection's, so its Window is what they are cut to.
+ */
+export function cutToWindow(levels: IndexLevels, choice: WindowChoice, indices: IndexDates[]): IndexLevels {
+  const names = [levels.benchmark.name, ...levels.strategies.map((s) => s.name)]
+  return sliceLevels(levels, resolveWindow(choice, listedSpan(indices, names)))
+}
+
 /** Why a Custom Window's dates can't be used, by field. */
 export type CustomWindowErrors = Partial<Record<keyof DateRange, string>>
 
 /** The first problem with each of a Custom Window's dates; empty when they can be used. */
-export function customWindowErrors(range: DateRange, available: DateRange): CustomWindowErrors {
+export function customWindowErrors(range: DateRange, available: DateRange | null): CustomWindowErrors {
   const errors: CustomWindowErrors = {}
   if (!range.start) errors.start = 'Choose a start date'
   if (!range.end) errors.end = 'Choose an end date'
   if (!range.start || !range.end) return errors
   if (range.start >= range.end) errors.end = 'End must be after start'
-  if (range.start < available.start) errors.start ??= `History starts ${available.start}`
-  if (range.end > available.end) errors.end ??= `History ends ${available.end}`
+  if (available && range.start < available.start) errors.start ??= `History starts ${available.start}`
+  if (available && range.end > available.end) errors.end ??= `History ends ${available.end}`
   return errors
+}
+
+/** The Window with a Custom Window's `typed` dates taken on if they can be used; otherwise as it was. */
+export function withTypedDates(window: WindowChoice, typed: DateRange, available: DateRange | null): WindowChoice {
+  const isUsable = window.preset === 'Custom' && Object.keys(customWindowErrors(typed, available)).length === 0
+  return isUsable ? { ...window, start: typed.start, end: typed.end } : window
 }

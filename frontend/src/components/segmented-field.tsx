@@ -1,7 +1,6 @@
 import { Field, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-
-const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+import { capitalise } from '@/lib/format'
 
 interface SegmentedFieldProps<T extends string> {
   label: string

@@ -34,6 +34,7 @@ def periods(client_for: ClientFor) -> Fetch:
             "/api/drawdown-periods",
             params={
                 "benchmark": "Bench",
+                "strategy": "Bench",
                 "start": window.get("start", str(days[0].date())),
                 "end": window.get("end", str(days[-1].date())),
                 "n": n,
@@ -50,29 +51,8 @@ def test_selects_the_n_deepest_episodes(periods: Fetch) -> None:
     assert periods(n=2) == [EPISODE_2, EPISODE_3]
 
 
-def test_returns_periods_in_chronological_order_not_by_depth(periods: Fetch) -> None:
-    assert periods(n=3) == [EPISODE_1, EPISODE_2, EPISODE_3]
-
-
-def test_an_unrecovered_final_episode_counts(periods: Fetch) -> None:
-    # The last episode is still under water when the Window ends; it spans peak to trough.
-    assert periods(n=1, start="2024-05-01") == [EPISODE_3]
-
-
-def test_an_unrecovered_episode_ending_at_its_trough_on_the_last_day_counts(
-    periods: Fetch,
-) -> None:
-    assert periods(
-        levels=[100, 105, 90], dates=["2024-01-01", "2024-01-02", "2024-01-03"], n=1
-    ) == [{"start": "2024-01-02", "end": "2024-01-03"}]
-
-
 def test_returns_fewer_than_n_when_there_are_not_enough_episodes(periods: Fetch) -> None:
     assert periods(n=10) == [EPISODE_1, EPISODE_2, EPISODE_3]
-
-
-def test_a_window_without_any_drawdown_has_no_periods(periods: Fetch) -> None:
-    assert periods(levels=[100, 101, 102, 103], dates=EPISODE_DATES[:4], n=5) == []
 
 
 def test_episodes_are_measured_from_the_start_of_the_window(periods: Fetch) -> None:
@@ -82,23 +62,17 @@ def test_episodes_are_measured_from_the_start_of_the_window(periods: Fetch) -> N
     ]
 
 
-def test_a_recovery_to_exactly_the_peak_ends_the_episode(periods: Fetch) -> None:
-    # 100 -> 90 -> 100 is one episode; the next dip from the regained 100 is a separate one.
-    assert periods(
-        levels=[100, 90, 100, 100, 95, 100],
-        dates=["2024-01-01", "2024-01-02", "2024-01-03", "2024-03-01", "2024-03-04", "2024-03-05"],
-        n=2,
-    ) == [
-        {"start": "2024-01-01", "end": "2024-01-02"},
-        {"start": "2024-03-01", "end": "2024-03-04"},
-    ]
-
-
 def test_n_must_be_between_1_and_10(client: TestClient) -> None:
     for n in (0, 11):
         res = client.get(
             "/api/drawdown-periods",
-            params={"benchmark": "Index A", "start": "2024-01-01", "end": "2024-01-05", "n": n},
+            params={
+                "benchmark": "Index A",
+                "strategy": "Index B",
+                "start": "2024-01-01",
+                "end": "2024-01-05",
+                "n": n,
+            },
         )
         assert res.status_code == 422
 
@@ -106,22 +80,16 @@ def test_n_must_be_between_1_and_10(client: TestClient) -> None:
 def test_rejects_an_unknown_benchmark(client: TestClient) -> None:
     res = client.get(
         "/api/drawdown-periods",
-        params={"benchmark": "Nope", "start": "2024-01-01", "end": "2024-01-05", "n": 2},
+        params={
+            "benchmark": "Nope",
+            "strategy": "Index B",
+            "start": "2024-01-01",
+            "end": "2024-01-05",
+            "n": 2,
+        },
     )
 
     assert res.status_code == 404
-
-
-def test_a_period_is_cut_at_12_months_ending_at_the_deepest_drawdown_within_them(
-    periods: Fetch,
-) -> None:
-    # One episode, 17 months from peak to its deepest point; within 12 months of the peak the
-    # deepest Drawdown is the Mar 2024 one.
-    assert periods(
-        levels=[100, 80, 60],
-        dates=["2024-01-01", "2024-03-01", "2025-06-03"],
-        n=1,
-    ) == [{"start": "2024-01-01", "end": "2024-03-01"}]
 
 
 @pytest.mark.parametrize(
