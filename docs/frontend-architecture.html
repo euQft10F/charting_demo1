@@ -254,8 +254,8 @@ CustomWindowFields
   <p class="lede">Each query is tuned so the previous chart stays on screen while new data loads, unless showing stale data would be wrong.</p>
   <div class="grid">
     <div class="tile blue"><b>Levels: one request per selection</b><p>One <code>['levels', names, revisions]</code> query gives the selection's Levels on all their Shared Days. Any Window is a local slice, so changing it fetches nothing.</p></div>
-    <div class="tile blue"><b>Previous Levels keep their Window</b><p><code>keepPreviousData</code> keeps them on show while a new selection loads. <code>cutToWindow</code> cuts them by the dates of the Indices they are of, not of the new selection.</p></div>
-    <div class="tile teal"><b>Backend charts: keepPreviousData</b><p>Drawdowns, Buckets and Drawdown Performance keep the old response as placeholder while the new key loads.</p></div>
+    <div class="tile blue"><b>Previous Levels keep their Window</b><p><code>previousUnlessReplaced</code> keeps them on show while a new selection loads. <code>cutToWindow</code> cuts them by the dates of the Indices they are of, not of the new selection.</p></div>
+    <div class="tile teal"><b>Backend charts keep it too</b><p>Drawdowns, Buckets and Drawdown Performance keep the old response as placeholder while the new key loads. No chart keeps it when an upload it is of has since been replaced.</p></div>
     <div class="tile amber"><b>Except Drawdown Period bands</b><p>Old bands would sit on the wrong dates, so they are <em>not</em> kept; <code>periodsToShade</code> also hides them while the Levels on show are a previous selection's.</p></div>
     <div class="tile grey"><b>Match by name, not position</b><p>While old Levels are on show, the selection and the series can differ. <code>withSlots</code> pairs them by name and drops mismatches; the Reference falls back to the Benchmark.</p></div>
     <div class="tile grey"><b>Rarely refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code> (none for an unknown Index). An Index's data doesn't change at one revision; see <em>Keeping the cache true</em> below. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
@@ -388,7 +388,7 @@ effect [categories, benchmark, strategies, axisSide]
 </section>
 
 </main>
-<footer>Generated from the code at commit aa6fa6a · see also GLOSSARY.md and docs/adr/</footer>
+<footer>Generated from the code at commit c266ec6 · see also GLOSSARY.md and docs/adr/</footer>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
   mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
