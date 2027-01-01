@@ -1,7 +1,7 @@
 import { QueryObserver } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createQueryClient, indicesQuery, levelsQuery, listUploaded } from '@/lib/queries'
+import { createQueryClient, indicesQuery, levelsQuery, listUploaded, unlistDeleted } from '@/lib/queries'
 
 /** A backend holding these Indices, which answers as the real one does. A and B are built in. */
 let stored: string[]
@@ -36,6 +36,15 @@ describe('when Indices are uploaded or lost', () => {
     return { client, listed, close }
   }
 
+  /** Loads the Levels of two selections: one with the upload, one of built-in Indices only. */
+  async function loadLevels(client: ReturnType<typeof createQueryClient>) {
+    const withFund = levelsQuery(['A', 'Fund'])
+    const builtIn = levelsQuery(['A', 'B'])
+    await client.fetchQuery(withFund)
+    await client.fetchQuery(builtIn)
+    return { withFund, builtIn }
+  }
+
   it('reloads the list of Indices when a chart asks for one that is unknown', async () => {
     const { client, listed, close } = await openPage()
     stored = ['A', 'B']
@@ -48,26 +57,20 @@ describe('when Indices are uploaded or lost', () => {
 
   it('drops the chart data of an Index that is gone from the list, as its name can be reused', async () => {
     const { client, close } = await openPage()
-    const withFund = levelsQuery(['A', 'Fund'])
-    const without = levelsQuery(['A', 'B'])
-    await client.fetchQuery(withFund)
-    await client.fetchQuery(without)
+    const { withFund, builtIn } = await loadLevels(client)
     stored = ['A', 'B']
 
     await client.invalidateQueries({ queryKey: indicesQuery.queryKey })
 
     expect(client.getQueryData(withFund.queryKey)).toBeUndefined()
-    expect(client.getQueryData(without.queryKey)).toBeDefined()
+    expect(client.getQueryData(builtIn.queryKey)).toBeDefined()
     close()
   })
 
   // Another tab, or a restart, can replace an upload without this page seeing its name go.
   it('asks for an upload’s chart data afresh once the list is reloaded, and keeps that of built-in Indices', async () => {
     const { client, close } = await openPage()
-    const withFund = levelsQuery(['A', 'Fund'])
-    const builtIn = levelsQuery(['A', 'B'])
-    await client.fetchQuery(withFund)
-    await client.fetchQuery(builtIn)
+    const { withFund, builtIn } = await loadLevels(client)
     level = 2
 
     await client.invalidateQueries({ queryKey: indicesQuery.queryKey })
@@ -84,6 +87,19 @@ describe('when Indices are uploaded or lost', () => {
     await listUploaded(client, [entry('New')])
 
     expect(listed()).toEqual(['A', 'B', 'Fund', 'New'])
+    close()
+  })
+
+  it('takes a deleted upload off the list, with its chart data, even when reloading the list fails', async () => {
+    const { client, listed, close } = await openPage()
+    const { withFund, builtIn } = await loadLevels(client)
+    vi.stubGlobal('fetch', async () => Response.error())
+
+    await unlistDeleted(client, 'Fund')
+
+    expect(listed()).toEqual(['A', 'B'])
+    expect(client.getQueryData(withFund.queryKey)).toBeUndefined()
+    expect(client.getQueryData(builtIn.queryKey)).toBeDefined()
     close()
   })
 })

@@ -47,7 +47,7 @@ export function createQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
-        if (error instanceof UnknownIndexError) void client.invalidateQueries({ queryKey: indicesQuery.queryKey })
+        if (error instanceof UnknownIndexError) void reloadIndices(client)
       },
     }),
     defaultOptions: {
@@ -84,13 +84,11 @@ function dropOutdated(client: QueryClient, previous: IndicesResponse | undefined
   void client.invalidateQueries({ ...uploads, type: 'active' })
 }
 
-const INDICES_KEY = ['indices']
-
 /** The list of Indices. */
 export const indicesQuery = queryOptions({
-  queryKey: INDICES_KEY,
-  queryFn: async ({ signal, client }) => {
-    const previous = client.getQueryData<IndicesResponse>(INDICES_KEY)
+  queryKey: ['indices'],
+  queryFn: async ({ signal, client, queryKey }) => {
+    const previous = client.getQueryData<IndicesResponse>(queryKey)
     const next = await fetchIndices(signal)
     dropOutdated(client, previous, next)
     return next
@@ -101,25 +99,32 @@ export function useIndices() {
   return useQuery(indicesQuery)
 }
 
-function useReloadIndices() {
-  const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: indicesQuery.queryKey })
+function reloadIndices(client: QueryClient) {
+  return client.invalidateQueries({ queryKey: indicesQuery.queryKey })
 }
 
-/** Adds the entries of newly stored uploads to the list, so that they are on it even if reloading fails. */
-export async function listUploaded(client: QueryClient, added: IndexInfo[]) {
-  // A reload already under way may have been answered before they were stored.
+/** Makes on the cached list a change the backend has made to its own, so that it holds even if reloading fails. */
+async function changeList(client: QueryClient, change: (indices: IndexInfo[]) => IndexInfo[]) {
+  // A reload already under way may have been answered before the change.
   await client.cancelQueries({ queryKey: indicesQuery.queryKey })
+  client.setQueryData(indicesQuery.queryKey, (list) => list && { indices: change(list.indices) })
+}
+
+/** Puts the entries of newly stored uploads on the cached list. */
+export function listUploaded(client: QueryClient, added: IndexInfo[]) {
   const names = new Set(added.map((i) => i.name))
-  client.setQueryData(indicesQuery.queryKey, (list) => {
-    return list && { indices: [...list.indices.filter((i) => !names.has(i.name)), ...added] }
-  })
+  return changeList(client, (indices) => [...indices.filter((i) => !names.has(i.name)), ...added])
+}
+
+/** Takes a deleted upload off the cached list and drops its chart data. */
+export async function unlistDeleted(client: QueryClient, name: string) {
+  await changeList(client, (indices) => indices.filter((i) => i.name !== name))
+  client.removeQueries(chartDataOf([name]))
 }
 
 /** Uploads Indices; the list of Indices is reloaded whether the backend takes them or not. */
 export function useUploadIndices() {
   const queryClient = useQueryClient()
-  const reloadIndices = useReloadIndices()
   return useMutation({
     mutationFn: uploadIndices,
     // Fail at once without a connection, rather than wait for one.
@@ -127,24 +132,27 @@ export function useUploadIndices() {
     // The new Indices are on offer everywhere by the time the upload counts as done.
     onSuccess: async ({ indices }) => {
       await listUploaded(queryClient, indices)
-      await reloadIndices()
+      await reloadIndices(queryClient)
     },
     // A name may have been rejected as taken elsewhere, such as in another tab. Not awaited, so that
     // the failure shows at once.
-    onError: () => void reloadIndices(),
+    onError: () => void reloadIndices(queryClient),
   })
 }
 
 /** Deletes an upload; the list of Indices is reloaded whether or not that succeeds. */
 export function useDeleteIndex() {
-  const reloadIndices = useReloadIndices()
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: deleteIndex,
     networkMode: 'always',
     // The Index is off the list by the time the deletion counts as done.
-    onSuccess: reloadIndices,
+    onSuccess: async (_, name) => {
+      await unlistDeleted(queryClient, name)
+      await reloadIndices(queryClient)
+    },
     // It may be gone already, which the list should show.
-    onError: () => void reloadIndices(),
+    onError: () => void reloadIndices(queryClient),
   })
 }
 

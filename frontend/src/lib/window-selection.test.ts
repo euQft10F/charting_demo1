@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import type { StrategySlots } from '@/lib/strategies'
+import { MAX_STRATEGIES, type StrategySlots } from '@/lib/strategies'
 import { applyUpload, repairSelection, type WindowSelection } from '@/lib/window-selection'
 
-const slots = (...names: (string | null)[]): StrategySlots => Array.from({ length: 5 }, (_, i) => names[i] ?? null)
+const slots = (...names: (string | null)[]): StrategySlots =>
+  Array.from({ length: MAX_STRATEGIES }, (_, i) => names[i] ?? null)
 
 const selection = (benchmark: string, strategies: StrategySlots): WindowSelection => ({
   benchmark,

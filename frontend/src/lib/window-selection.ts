@@ -57,8 +57,7 @@ export function applyUpload(selection: WindowSelection, upload: UploadRoles): Wi
   const { window } = selection
   return {
     ...selection,
-    benchmark: roles.benchmark,
-    strategies: roles.strategies,
+    ...roles,
     window: window.preset === 'Custom' ? { ...window, preset: DEFAULT_PRESET } : window,
   }
 }
@@ -82,7 +81,7 @@ export function repairSelection(selection: WindowSelection, indices: IndexDates[
 
   const benchmark = isMissing(selection.benchmark) ? DEFAULT_BENCHMARK : selection.benchmark
   let strategies = selection.strategies.map((s) => (isMissing(s) || s === benchmark ? null : s))
-  if (strategies.every((s) => s === null)) {
+  if (selectedStrategies(strategies).length === 0) {
     // The default Benchmark steps in where the default Strategy is the Benchmark.
     strategies = addStrategy(strategies, benchmark === DEFAULT_STRATEGY ? DEFAULT_BENCHMARK : DEFAULT_STRATEGY)
   }

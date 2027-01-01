@@ -1,5 +1,5 @@
 import { Trash2Icon } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef } from 'react'
 
 import { UploadMessages } from '@/components/upload/upload-messages'
 import { Button } from '@/components/ui/button'
@@ -12,18 +12,15 @@ export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const deletion = useDeleteIndex()
-  const [deleted, setDeleted] = useState<string | null>(null)
 
-  const remove = (name: string) => {
+  const remove = (name: string, button: HTMLButtonElement) => {
     // One at a time; the buttons stay focusable meanwhile.
     if (deletion.isPending) return
-    setDeleted(null)
     deletion.mutate(name, {
       onSuccess: () => {
-        setDeleted(name)
         // The button that had the focus is gone, or about to be; leave it alone if it has moved on.
         const focused = document.activeElement
-        if (focused === document.body || focused?.getAttribute('aria-label') === `Delete ${name}`) {
+        if (focused === document.body || focused === button) {
           heading.current?.focus({ preventScroll: true })
         }
       },
@@ -54,7 +51,7 @@ export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
                   aria-label={`Delete ${name}`}
                   aria-disabled={deletion.isPending}
                   className="aria-disabled:opacity-50"
-                  onClick={() => remove(name)}
+                  onClick={(event) => remove(name, event.currentTarget)}
                 >
                   {isDeleting ? <Spinner /> : <Trash2Icon />}
                 </Button>
@@ -72,7 +69,7 @@ export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
       {/* Always here, so that a screen reader hears what is put in it. */}
       <p role="status" className="text-muted-foreground empty:sr-only">
         {/* Not once another upload has taken the name. */}
-        {deleted !== null && !uploads.some((u) => u.name === deleted) && `Deleted “${deleted}”.`}
+        {deletion.isSuccess && !uploads.some((u) => u.name === deletion.variables) && `Deleted “${deletion.variables}”.`}
       </p>
     </section>
   )
