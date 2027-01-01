@@ -156,7 +156,7 @@ sequenceDiagram
   <div class="scroll">
   <table>
     <tr><th>Endpoint</th><th>Inputs</th><th>Returns</th><th>Feeds chart</th></tr>
-    <tr><td><code>/api/indices</code></td><td>—</td><td>Each Index's name, first and last date, and whether it is uploaded</td><td>App bootstrap (all cards)</td></tr>
+    <tr><td><code>/api/indices</code></td><td>—</td><td>Each Index's name, first and last date, whether it is uploaded, and an upload's <code>revision</code></td><td>App bootstrap (all cards)</td></tr>
     <tr><td><code>POST /api/indices</code></td><td>JSON: <code>indices[]</code> of <code>name</code>, <code>dates</code>, <code>values</code></td><td>201 with the new entries</td><td>Uploader</td></tr>
     <tr><td><code>DELETE /api/indices</code></td><td><code>name</code> (a query parameter, as it may hold a <code>/</code>)</td><td>204; 404 unless it is an upload of the Owner's</td><td>Uploader</td></tr>
     <tr><td><code>/api/levels</code></td><td><code>names</code> (repeated)</td><td><b>Full history</b> of the Shared Days' Levels, no Window</td><td>Comparison, Drawdown Periods (sliced in browser)</td></tr>
@@ -199,6 +199,7 @@ Window.select(catalogue, names)
     <div class="tile red"><b>Owner</b><p>An ID in the <code>owner</code> cookie (HTTP-only, SameSite=Lax, one year), set on the first request without one. It separates people's uploads; it is not authentication.</p></div>
     <div class="tile blue"><b>Checked before storing</b><p>Each Index needs a name, at least 2 dates, one Level per date, no date twice, and every Level finite and above 0. Dates may come in any order.</p></div>
     <div class="tile teal"><b>All or nothing</b><p>Names that differ only in case or surrounding spaces count as the same. A name repeated within the upload is a 422; one already taken, built in or by this Owner, is a 409. Either way nothing is stored.</p></div>
+    <div class="tile violet"><b>Revision</b><p>The store gives each upload a random ID, listed as <code>revision</code> (null for a built-in Index). No later upload gets it, so the browser can tell when a name has come to mean other data. Requests name Indices, not revisions.</p></div>
     <div class="tile amber"><b>Deleting</b><p>By exact name, and only the Owner's own, which frees the name. An Owner with no uploads left is dropped from the store. A lock guards the store, as endpoints run on a pool of threads.</p></div>
   </div>
 </section>
@@ -304,7 +305,7 @@ flowchart TD
 </section>
 
 </main>
-<footer>Generated from the code at commit f7578c1 · see also GLOSSARY.md and docs/adr/</footer>
+<footer>Generated from the code at commit aa6fa6a · see also GLOSSARY.md and docs/adr/</footer>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
   mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {

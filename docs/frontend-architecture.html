@@ -213,7 +213,7 @@ sequenceDiagram
     W->>S: setSelection(next)
     S->>S: withTypedDates (Custom Window)
     S->>S: resolveWindow(window, listedSpan) → {start,end}
-    S->>Q: query key: names for Levels, names + dates for the rest
+    S->>Q: query key: names and revisions, plus dates beyond Levels
     alt key already cached
       Q-->>Ch: data at once (staleTime ∞)
     else not cached
@@ -253,12 +253,12 @@ CustomWindowFields
   <h2><small>6</small>Loading behaviour: never flash an empty chart</h2>
   <p class="lede">Each query is tuned so the previous chart stays on screen while new data loads, unless showing stale data would be wrong.</p>
   <div class="grid">
-    <div class="tile blue"><b>Levels: one request per selection</b><p>One <code>['levels', names]</code> query gives the selection's Levels on all their Shared Days. Any Window is a local slice, so changing it fetches nothing.</p></div>
+    <div class="tile blue"><b>Levels: one request per selection</b><p>One <code>['levels', names, revisions]</code> query gives the selection's Levels on all their Shared Days. Any Window is a local slice, so changing it fetches nothing.</p></div>
     <div class="tile blue"><b>Previous Levels keep their Window</b><p><code>keepPreviousData</code> keeps them on show while a new selection loads. <code>cutToWindow</code> cuts them by the dates of the Indices they are of, not of the new selection.</p></div>
     <div class="tile teal"><b>Backend charts: keepPreviousData</b><p>Drawdowns, Buckets and Drawdown Performance keep the old response as placeholder while the new key loads.</p></div>
     <div class="tile amber"><b>Except Drawdown Period bands</b><p>Old bands would sit on the wrong dates, so they are <em>not</em> kept; <code>periodsToShade</code> also hides them while the Levels on show are a previous selection's.</p></div>
     <div class="tile grey"><b>Match by name, not position</b><p>While old Levels are on show, the selection and the series can differ. <code>withSlots</code> pairs them by name and drops mismatches; the Reference falls back to the Benchmark.</p></div>
-    <div class="tile grey"><b>Rarely refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code> (none for an unknown Index). A built-in Index's data doesn't change; an upload's can, so see <em>Keeping the cache true</em> below. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
+    <div class="tile grey"><b>Rarely refetch</b><p><code>staleTime: Infinity</code>, <code>retry: 1</code> (none for an unknown Index). An Index's data doesn't change at one revision; see <em>Keeping the cache true</em> below. Superseded requests are aborted via the query's <code>signal</code>.</p></div>
   </div>
 </section>
 
@@ -283,21 +283,21 @@ flowchart LR
     <div class="tile teal"><b>hooks/use-upload-draft.ts</b><p>Holds the draft and derives <code>editing</code> / <code>submitting</code> / <code>submitted</code> from the mutation. Names taken since are flagged.</p></div>
     <div class="tile amber"><b>In the charts at once</b><p>The new entries are put on the cached list and the list is reloaded before the upload counts as done, so every card offers the new names. No selection changes yet.</p></div>
     <div class="tile red"><b>Show in charts</b><p><code>App</code> passes the upload down and each card runs <code>applyUpload</code> once. An uploaded Benchmark becomes the Benchmark; uploaded Strategies replace all Strategies, ones already selected keeping their slot. A role not uploaded is left as it was, within the Benchmark rules of section 8. A Custom Window returns to 1Y; a preset stays. Cards stay independent afterwards.</p></div>
-    <div class="tile violet"><b>Listing and deleting</b><p><code>UploadList</code> shows the Owner's uploads with their dates. One deletion at a time; the entry leaves the cached list at once, its chart data is dropped, and the list is reloaded (also when the deletion fails).</p></div>
+    <div class="tile violet"><b>Listing and deleting</b><p><code>UploadList</code> shows the Owner's uploads with their dates. One deletion at a time; the entry leaves the cached list at once, and the list is reloaded (also when the deletion fails).</p></div>
     <div class="tile amber"><b>Repairing a selection</b><p>Whenever the list changes, each card runs <code>repairSelection</code>. A missing Benchmark becomes Alpha Equity; missing Strategies free their slots; if none is left, Gamma Momentum returns (Alpha Equity if Gamma Momentum is the Benchmark).</p></div>
   </div>
   <h3>Keeping the cache true</h3>
-  <p class="lede">A name can be deleted and used again, and a backend restart loses every upload, so a name doesn't always mean the same data.</p>
+  <p class="lede">A name can be deleted and used again, and a backend restart loses every upload, so a name doesn't always mean the same data. Each upload therefore has a <em>revision</em>, listed with it, which no later upload gets.</p>
   <pre class="mermaid">
 flowchart LR
   E["chart gets 404<br/>UnknownIndexError"] --> L["reload ['indices']"]
   M["upload · deletion"] --> L
-  L --> G["Indices gone:<br/>drop their chart data"]
-  L --> Up["uploads: drop unused data,<br/>refetch what is on show"]
+  L --> K["replaced upload: new revision,<br/>so new query keys"]
+  K --> F["fetch what is on show;<br/>old entries expire"]
   L --> R["cards: repairSelection"]
   style E fill:#fde8ea,stroke:#d0202e
   </pre>
-  <p class="lede">Chart query keys carry the Index names in second place (<code>chartKey</code>), which is how the data of one Index is found. A tab learns of another tab's changes only when it next reloads the list.</p>
+  <p class="lede">Chart query keys carry the names and, from the list, their revisions (<code>chartKey</code>); a built-in Index has none. Requests send names only. Reloading the list refetches nothing for Indices that haven't changed. A tab learns of another tab's changes only when it next reloads the list.</p>
 </section>
 
 <section id="slots">
@@ -388,7 +388,7 @@ effect [categories, benchmark, strategies, axisSide]
 </section>
 
 </main>
-<footer>Generated from the code at commit f7578c1 · see also GLOSSARY.md and docs/adr/</footer>
+<footer>Generated from the code at commit aa6fa6a · see also GLOSSARY.md and docs/adr/</footer>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
   mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
