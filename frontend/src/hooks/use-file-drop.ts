@@ -24,7 +24,8 @@ export function useFileDrop(receiver: FileReceiver | null) {
       },
       onDragLeave: (e: DragEvent) => {
         // Moving onto a child also leaves the area itself.
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsFileOver(false)
+        const isInside = e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)
+        if (!isInside) setIsFileOver(false)
       },
       onDrop: (e: DragEvent) => {
         setIsFileOver(false)

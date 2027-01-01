@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 import type { Series } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME, strategyColor } from '@/lib/colors'
+import { required } from '@/lib/required'
 import type { StrategyValues } from '@/lib/strategies'
 
 // Only the pieces this chart uses are bundled (ECharts' tree-shakable entry points).
@@ -66,10 +67,11 @@ interface TooltipItem {
  * the content as an HTML string, so names are escaped; the Tailwind classes resolve because the
  * tooltip is rendered inside the page. Values always have two decimals, so they line up.
  */
-function tooltipHtml(titles: string[] | null | undefined, params: unknown) {
-  const items = (Array.isArray(params) ? params : [params]) as TooltipItem[]
-  if (!items.length) return ''
-  const title = titles?.[items[0].dataIndex ?? -1] ?? items[0].axisValue ?? ''
+function tooltipHtml(titles: string[] | null | undefined, params: TooltipItem | TooltipItem[]) {
+  const items = Array.isArray(params) ? params : [params]
+  const first = items.at(0)
+  if (!first) return ''
+  const title = titles?.[first.dataIndex ?? -1] ?? first.axisValue ?? ''
   const rows = items.map(
     (item) =>
       '<div class="flex items-center gap-2">' +
@@ -79,10 +81,8 @@ function tooltipHtml(titles: string[] | null | undefined, params: unknown) {
       '</div>',
   )
   return (
-    '<div class="rounded-md border bg-card px-3 py-2 text-sm text-card-foreground shadow-md">' +
-    `<div class="mb-1 font-medium">${format.encodeHTML(title)}</div>` +
-    rows.join('') +
-    '</div>'
+    `<div class="rounded-md border bg-card px-3 py-2 text-sm text-card-foreground shadow-md">` +
+    `<div class="mb-1 font-medium">${format.encodeHTML(title)}</div>${rows.join('')}</div>`
   )
 }
 
@@ -105,7 +105,7 @@ export function BarChart({ categories, tooltipTitles, benchmark, strategies, axi
   const chart = useRef<ECharts>(null)
 
   useEffect(() => {
-    const element = container.current!
+    const element = required(container.current)
     const instance = init(element)
     chart.current = instance
     // ECharts doesn't follow its container's size by itself.
@@ -120,7 +120,7 @@ export function BarChart({ categories, tooltipTitles, benchmark, strategies, axi
   // Runs after the effect above, so the instance always exists. Nothing zooms, so every change
   // simply replaces the whole option.
   useEffect(() => {
-    chart.current!.setOption(
+    required(chart.current).setOption(
       {
         // Animations make Window changes sluggish.
         animation: false,
@@ -135,7 +135,7 @@ export function BarChart({ categories, tooltipTitles, benchmark, strategies, axi
           borderWidth: 0,
           padding: 0,
           extraCssText: 'box-shadow: none;',
-          formatter: (params: unknown) => tooltipHtml(tooltipTitles, params),
+          formatter: (params: TooltipItem | TooltipItem[]) => tooltipHtml(tooltipTitles, params),
         },
         xAxis: {
           type: 'category',

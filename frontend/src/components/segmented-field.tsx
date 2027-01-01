@@ -20,7 +20,11 @@ export function SegmentedField<T extends string>({ label, options, value, onChan
         size="sm"
         spacing={0}
         value={value}
-        onValueChange={(v) => v && onChange(v as T)}
+        onValueChange={(v) => {
+          // Empty when the chosen option is pressed again.
+          const chosen = options.find((option) => option === v)
+          if (chosen !== undefined) onChange(chosen)
+        }}
       >
         {options.map((option) => (
           <ToggleGroupItem

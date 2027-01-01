@@ -1,5 +1,6 @@
 import { Sparkline } from '@/components/upload/sparkline'
 import { countOf } from '@/lib/format'
+import { required } from '@/lib/required'
 import type { UploadColumn } from '@/lib/upload-draft'
 import { cn } from '@/lib/utils'
 
@@ -11,7 +12,7 @@ const formatLevel = (value: number) =>
 export function ColumnStats({ column: { levels, role } }: { column: UploadColumn }) {
   if (levels.length === 0) return <p className="text-xs text-muted-foreground">No Levels could be read.</p>
   const first = levels[0]
-  const last = levels[levels.length - 1]
+  const last = required(levels.at(-1))
   return (
     <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1', role === 'excluded' && 'opacity-60')}>
       <Sparkline levels={levels} />

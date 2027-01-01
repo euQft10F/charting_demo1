@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { levelPriceFormat, setLevelScaleMode } from '@/charts/lightweight'
 import type { AxisSide } from '@/lib/axis-side'
 
+const initial = () => ({ left: { mode: PriceScaleMode.Normal }, right: { mode: PriceScaleMode.Normal } })
+
 /**
  * A stand-in for a Lightweight Charts chart's price scales, copying how the library (5.3.0) shares their
  * options: options applied to one pane's `left` or `right` scale are also kept chart-wide, and a pane
  * added later starts from the chart-wide ones.
  */
 function fakeChart() {
-  const initial = () => ({ left: { mode: PriceScaleMode.Normal }, right: { mode: PriceScaleMode.Normal } })
   const chartWide = initial()
   const panes = [initial()]
   const chart = {

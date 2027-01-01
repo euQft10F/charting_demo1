@@ -1,3 +1,4 @@
+import type * as LightweightCharts from 'lightweight-charts'
 import type { IChartApi } from 'lightweight-charts'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -5,7 +6,7 @@ import { addDifferencePane } from '@/charts/difference-pane'
 
 // The real watermark needs a real pane.
 vi.mock('lightweight-charts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('lightweight-charts')>()),
+  ...(await importOriginal<typeof LightweightCharts>()),
   createTextWatermark: () => ({ applyOptions: () => {} }),
 }))
 

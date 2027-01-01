@@ -30,11 +30,10 @@ export function DropZone({ sourceCount, isFileOver, onSelect }: DropZoneProps) {
   }
 
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label={TITLE}
       className={cn(
-        'flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-4 text-center transition-colors',
+        'flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-4 text-center transition-colors',
         isFileOver && 'border-primary bg-primary/5',
       )}
     >
@@ -58,6 +57,6 @@ export function DropZone({ sourceCount, isFileOver, onSelect }: DropZoneProps) {
         <UploadIcon aria-hidden />
         Select files
       </Button>
-    </div>
+    </fieldset>
   )
 }

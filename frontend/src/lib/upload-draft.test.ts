@@ -54,8 +54,8 @@ describe('reading a source', () => {
 })
 
 /** The first column's Levels as [date, value] pairs. */
-const levels = (draft: UploadDraft, column = 0) =>
-  draft.sources[0].columns[column].levels.map(({ date, value }) => [date, value])
+const levels = (draft: UploadDraft, index = 0) =>
+  draft.sources[0].columns[index].levels.map(({ date, value }) => [date, value])
 
 describe('separators', () => {
   it('tells semicolons from decimal commas', () => {
@@ -137,14 +137,14 @@ describe('dates', () => {
   })
 })
 
-describe('numbers', () => {
-  const values = (...cells: string[]) =>
-    levels(read(['Date\tFund', ...cells.map((c, i) => `2024-01-0${i + 1}\t${c}`)].join('\n'))).map(([, v]) => v)
+const values = (...cells: string[]) =>
+  levels(read(['Date\tFund', ...cells.map((c, i) => `2024-01-0${i + 1}\t${c}`)].join('\n'))).map(([, v]) => v)
 
+describe('numbers', () => {
   it('reads thousands separators', () => {
     expect(values('1,234.50', '1,234,567.8', '999')).toEqual([1234.5, 1234567.8, 999])
     expect(values('1.234,50', '1.234.567,8', '1.234')).toEqual([1234.5, 1234567.8, 1234])
-    expect(values('1 234,5', '1\u00a0235,5')).toEqual([1234.5, 1235.5])
+    expect(values('1 234,5', '1\u00A0235,5')).toEqual([1234.5, 1235.5])
   })
 
   it('takes a lone comma before three digits as thousands, unless other cells show it is the decimal mark', () => {
@@ -158,9 +158,9 @@ describe('numbers', () => {
   })
 
   it.each([
-    ['a semicolon file', ';', ['999', '1.001'], [999, 1.001], /unclear.*“1\.001” was read as 1\.001, not 1001/, 3],
-    ['a paste', '\t', ['99,123', '100,456'], [99123, 100456], /unclear.*“99,123” was read as 99123, not 99\.123/, 2],
-    ['decimal commas', ';', ['100,125'], [100.125], /unclear.*“100,125” was read as 100\.125, not 100125/, 2],
+    ['a semicolon file', ';', ['999', '1.001'], [999, 1.001], /unclear.*“1\.001” was read as 1\.001, not 1001/u, 3],
+    ['a paste', '\t', ['99,123', '100,456'], [99123, 100456], /unclear.*“99,123” was read as 99123, not 99\.123/u, 2],
+    ['decimal commas', ';', ['100,125'], [100.125], /unclear.*“100,125” was read as 100\.125, not 100125/u, 2],
   ])('warns when the decimal mark is a guess: %s', (_, sep, cells, expected, text, row) => {
     const draft = read(lines(`Date${sep}Fund`, ...cells.map((c, i) => `2024-01-0${i + 1}${sep}${c}`)))
     expect(levels(draft).map(([, v]) => v)).toEqual(expected)
@@ -263,14 +263,14 @@ describe('default roles', () => {
     })
     expect(both.sources[0].notes).toEqual([])
     expect(both.sources[1].notes).toHaveLength(1)
-    expect(both.sources[1].notes[0].text).toMatch(/F.*bmk.*5 Strategies/)
+    expect(both.sources[1].notes[0].text).toMatch(/F.*bmk.*5 Strategies/u)
   })
 
   it('excludes a column with text, warning where the text is', () => {
     const draft = read(lines('Date,A,Remark', '2024-01-02,100,ok'))
     expect(roles(draft)).toEqual({ A: 'strategy', Remark: 'excluded' })
     expect(draft.sources[0].warnings).toEqual([
-      { text: expect.stringMatching(/excluded.*ok/i), row: 2, column: 'Remark' },
+      { text: expect.stringMatching(/excluded.*ok/iu), row: 2, column: 'Remark' },
     ])
     expect(draft.sources[0].notes).toEqual([])
     expect(draft.canSubmit).toBe(true)
@@ -329,7 +329,7 @@ describe('sources', () => {
   ])('refuses %s', (_, text) => {
     expect(addSource(empty, { kind: 'paste', text })).toEqual({
       ok: false,
-      error: expect.stringMatching(/no table/i),
+      error: expect.stringMatching(/no table/iu),
     })
   })
 
@@ -338,14 +338,14 @@ describe('sources', () => {
     for (const name of ['A', 'B', 'C', 'D', 'E', 'F']) draft = addFile(draft, `${name}.csv`, withColumns(name))
     expect(addSource(draft, { kind: 'file', name: 'G.csv', text: withColumns('G') })).toEqual({
       ok: false,
-      error: expect.stringMatching(/6 sources/),
+      error: expect.stringMatching(/6 sources/u),
     })
   })
 
   it('refuses more than 5 MB, also when pasted', () => {
     const text = lines('Date,Fund', '2024-01-02,100') + ' '.repeat(MAX_SOURCE_BYTES)
     const result = addSource(empty, { kind: 'paste', text })
-    expect(result.ok ? 'accepted' : result.error).toMatch(/5 MB/)
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/5 MB/u) })
   })
 })
 
@@ -363,7 +363,7 @@ describe('what blocks submission', () => {
   it('dates that can’t be read, until the source is removed', () => {
     const good = addFile(empty, 'good.csv', withColumns('A'))
     const bad = addFile(good, 'bad.csv', lines('Name,B', '2024-01-02,1', 'London,2', 'Paris,3'))
-    expect(bad.sources[1].errors).toEqual([message(/London.*not a date/, { row: 3 })])
+    expect(bad.sources[1].errors).toEqual([message(/London.*not a date/u, { row: 3 })])
     expect(column(bad, 'B').role).toBe('excluded')
     expect(bad.canSubmit).toBe(false)
     expect(removeSource(bad, bad.sources[1].id).canSubmit).toBe(true)
@@ -371,40 +371,40 @@ describe('what blocks submission', () => {
 
   it('dates that are not on the calendar, even in the first row', () => {
     const draft = read(lines('2024-02-30,1', '2024-03-01,2'))
-    expect(draft.sources[0].errors).toEqual([message(/2024-02-30/, { row: 1 })])
+    expect(draft.sources[0].errors).toEqual([message(/2024-02-30/u, { row: 1 })])
   })
 
   it.each([['02-Foo-2024'], ['Jan-24']])('%s, which is not a full date', (date) => {
     const draft = read(lines('Date,A', `${date},1`))
-    expect(draft.sources[0].errors).toEqual([message(/not a date/, { row: 2 })])
+    expect(draft.sources[0].errors).toEqual([message(/not a date/u, { row: 2 })])
   })
 
   it('a two-digit year that could come first or last', () => {
     const draft = read(lines('Date,A', '24-01-02,1'))
-    expect(draft.sources[0].errors).toEqual([message(/24-01-02.*four digits/, { row: 2 })])
+    expect(draft.sources[0].errors).toEqual([message(/24-01-02.*four digits/u, { row: 2 })])
   })
 
   it('a missing date', () => {
-    expect(read(lines('Date,A', '2024-01-02,1', ',2')).sources[0].errors).toEqual([message(/no date/i, { row: 3 })])
+    expect(read(lines('Date,A', '2024-01-02,1', ',2')).sources[0].errors).toEqual([message(/no date/iu, { row: 3 })])
   })
 
   it('text in an included column, but not in an excluded one', () => {
     const draft = read(lines('Date,A,B', '2024-01-02,1,1', '', '2024-01-03,2,oops', '2024-01-04,3,two'))
     expect(column(draft, 'B').errors).toEqual([])
     const included = setRoleOf(draft, 'B', 'strategy')
-    expect(column(included, 'B').errors).toEqual([message(/oops.*1 more/, { row: 4, column: 'B' })])
+    expect(column(included, 'B').errors).toEqual([message(/oops.*1 more/u, { row: 4, column: 'B' })])
     expect(included.canSubmit).toBe(false)
   })
 
   it('a column without any values', () => {
     const draft = setRoleOf(read(lines('Date,A,B', '2024-01-02,1,NaN')), 'B', 'strategy')
-    expect(column(draft, 'B').errors).toEqual([message(/no values/i, { column: 'B' })])
+    expect(column(draft, 'B').errors).toEqual([message(/no values/iu, { column: 'B' })])
     expect(draft.canSubmit).toBe(false)
   })
 
   it('an empty name', () => {
     const draft = rename(read(withColumns('A', 'B')), 'A', '  ')
-    expect(columns(draft)[0].errors).toEqual([message(/name/i)])
+    expect(columns(draft)[0].errors).toEqual([message(/name/iu)])
     expect(draft.canSubmit).toBe(false)
     expect(setRole(draft, columns(draft)[0].id, 'excluded').canSubmit).toBe(true)
   })
@@ -412,69 +412,73 @@ describe('what blocks submission', () => {
   it('a name used twice, in either case, on both columns', () => {
     const draft = rename(addFile(read(withColumns('A')), 'b.csv', withColumns('B')), 'B', ' a ')
     expect(columns(draft).map((c) => c.errors.length)).toEqual([1, 1])
-    expect(columns(draft)[0].errors[0].text).toMatch(/twice|another/i)
+    expect(columns(draft)[0].errors[0].text).toMatch(/twice|another/iu)
     expect(draft.canSubmit).toBe(false)
     expect(setRole(draft, columns(draft)[1].id, 'excluded').canSubmit).toBe(true)
   })
 
   it('the name of an Index there already is, whatever its case and surrounding spaces', () => {
     const draft = rename(read(withColumns('A')), 'A', ' alpha ')
-    expect(columns(draft)[0].errors).toEqual([message(/already/, { column: 'alpha' })])
+    expect(columns(draft)[0].errors).toEqual([message(/already/u, { column: 'alpha' })])
     expect(draft.canSubmit).toBe(false)
   })
 
   it('a name that an Index has taken since the column was named, until it is free again', () => {
     const draft = read(withColumns('Fund'))
     const taken = withExisting(draft, existing(0, ['Alpha', 'Beta', 'FUND']))
-    expect(columns(taken)[0].errors).toEqual([message(/already/, { column: 'Fund' })])
+    expect(columns(taken)[0].errors).toEqual([message(/already/u, { column: 'Fund' })])
     expect(taken.canSubmit).toBe(false)
     expect(withExisting(taken, existing()).canSubmit).toBe(true)
   })
 
   it.each([
-    ['a zero', ['100', '0'], /“0”/],
-    ['negative values', ['100', '-1', '-2'], /“-1”.*1 more/],
+    ['a zero', ['100', '0'], /“0”/u],
+    ['negative values', ['100', '-1', '-2'], /“-1”.*1 more/u],
   ])('%s, at its place in the data', (_, cells, text) => {
     const draft = read(lines('Date,A', ...cells.map((c, i) => `2024-01-0${i + 1},${c}`)))
-    const [column] = columns(draft)
+    const [first] = columns(draft)
     // The column stays included: it is the upload that is blocked.
-    expect(column.role).toBe('strategy')
-    expect(column.errors).toEqual([message(text, { row: 3, column: 'A' })])
-    expect(column.errors[0].text).toMatch(/above 0/)
+    expect(first.role).toBe('strategy')
+    expect(first.errors).toEqual([message(text, { row: 3, column: 'A' })])
+    expect(first.errors[0].text).toMatch(/above 0/u)
     expect(draft.canSubmit).toBe(false)
     expect(columns(setRoleOf(draft, 'A', 'excluded'))[0].errors).toEqual([])
   })
 
   it('duplicate dates, while a column of the source is included', () => {
     const draft = read(lines('Date,A', '2024-01-02,1', '2024-01-03,2', '2024-01-02,3'))
-    expect(draft.sources[0].errors).toEqual([message(/2024-01-02/, { row: 4 })])
-    expect(draft.sources[0].errors[0].text).not.toMatch(/intraday/)
+    expect(draft.sources[0].errors).toEqual([message(/2024-01-02/u, { row: 4 })])
+    expect(draft.sources[0].errors[0].text).not.toMatch(/intraday/u)
     expect(draft.canSubmit).toBe(false)
     expect(setRoleOf(draft, 'A', 'excluded').sources[0].errors).toEqual([])
   })
 
   it('several times on one date, as likely intraday data', () => {
     const draft = read(lines('Date,A', '2024-01-02 09:00,1', '2024-01-02 10:00,2'))
-    expect(draft.sources[0].errors).toEqual([message(/intraday/, { row: 3 })])
+    expect(draft.sources[0].errors).toEqual([message(/intraday/u, { row: 3 })])
   })
 
   it('no dates shared by all included columns', () => {
     const draft = addFile(read(withColumns('A')), 'b.csv', lines('Date,B', '2025-01-02,1'))
-    expect(draft).toMatchObject({ overlap: null, canSubmit: false, errors: [message(/share no dates/)] })
+    expect(draft).toMatchObject({ overlap: null, canSubmit: false, errors: [message(/share no dates/u)] })
     expect(setRoleOf(draft, 'B', 'excluded')).toMatchObject({ canSubmit: true, errors: [] })
   })
 
   it('no column included', () => {
     const draft = setRoleOf(read(withColumns('A')), 'A', 'excluded')
-    expect(draft).toMatchObject({ overlap: null, canSubmit: false, errors: [message(/at least one column/)] })
+    expect(draft).toMatchObject({ overlap: null, canSubmit: false, errors: [message(/at least one column/u)] })
   })
 })
 
+const day = (i: number) => new Date(Date.UTC(1900, 0, 1 + i)).toISOString().slice(0, 10)
+
 /** A file with one column of `n` Levels, one a day. */
 function daily(n: number) {
-  const day = (i: number) => new Date(Date.UTC(1900, 0, 1 + i)).toISOString().slice(0, 10)
   return lines('Date,A', ...Array.from({ length: n }, (_, i) => `${day(i)},100`))
 }
+
+/** A file of three columns, added when the Owner already has `uploads` Indices. */
+const addThree = (uploads: number) => addFile(createDraft(existing(uploads)), 'fund.csv', withColumns('A', 'B', 'C'))
 
 describe('the limits', () => {
   it('lets a series have 20,000 Levels', () => {
@@ -483,13 +487,10 @@ describe('the limits', () => {
 
   it('blocks a longer series, while it is included', () => {
     const draft = read(daily(20_001))
-    expect(columns(draft)[0].errors).toEqual([message(/20,001 Levels.*at most 20,000.*shorten.*exclude/i, { column: 'A' })])
+    expect(columns(draft)[0].errors).toEqual([message(/20,001 Levels.*at most 20,000.*shorten.*exclude/iu, { column: 'A' })])
     expect(draft.canSubmit).toBe(false)
     expect(columns(setRoleOf(draft, 'A', 'excluded'))[0].errors).toEqual([])
   })
-
-  /** A file of three columns, added when the Owner already has `uploads` Indices. */
-  const addThree = (uploads: number) => addFile(createDraft(existing(uploads)), 'fund.csv', withColumns('A', 'B', 'C'))
 
   it('lets an upload take the Owner up to 10 Indices', () => {
     expect(addThree(7)).toMatchObject({ canSubmit: true, errors: [] })
@@ -497,7 +498,7 @@ describe('the limits', () => {
 
   it('blocks an upload that would take the Owner past 10, until enough columns are excluded', () => {
     const draft = addThree(8)
-    expect(draft.errors).toEqual([message(/at most 10 uploaded Indices.*have 8.*exclude 1 of the 3/i)])
+    expect(draft.errors).toEqual([message(/at most 10 uploaded Indices.*have 8.*exclude 1 of the 3/iu)])
     expect(draft.canSubmit).toBe(false)
     // Renaming leaves the count alone, and says it once.
     expect(rename(draft, 'A', 'Z').errors).toEqual(draft.errors)
@@ -505,18 +506,18 @@ describe('the limits', () => {
   })
 
   it('says when there is no room for any upload', () => {
-    expect(addThree(10).errors).toEqual([message(/already have 10 uploaded Indices.*delete one/i)])
+    expect(addThree(10).errors).toEqual([message(/already have 10 uploaded Indices.*delete one/iu)])
   })
 
   it('counts the uploads there are now, not those there were when the file was added', () => {
     const fuller = withExisting(addThree(7), existing(8))
-    expect(fuller).toMatchObject({ canSubmit: false, errors: [message(/exclude 1/i)] })
+    expect(fuller).toMatchObject({ canSubmit: false, errors: [message(/exclude 1/iu)] })
     expect(withExisting(fuller, existing(7))).toMatchObject({ canSubmit: true, errors: [] })
   })
 
   it('lists the limit beside a problem with the dates', () => {
     const draft = addFile(addThree(8), 'late.csv', lines('Date,D', '2025-01-02,1'))
-    expect(draft.errors).toEqual([message(/share no dates/), message(/exclude 2 of the 4/i)])
+    expect(draft.errors).toEqual([message(/share no dates/u), message(/exclude 2 of the 4/iu)])
     expect(rename(draft, 'D', 'Z').errors).toEqual(draft.errors)
   })
 })
@@ -525,14 +526,14 @@ describe('what only warns', () => {
   it('missing values, which are counted and left out of the Levels', () => {
     const cells = ['', 'NaN', 'NA', 'n/a', 'null', 'None', '-', '#N/A', '5']
     const draft = read(lines('Date,A', ...cells.map((c, i) => `2024-01-0${i + 1},${c}`), '2024-01-10'))
-    expect(columns(draft)[0].warnings).toEqual([message(/9 missing/, { column: 'A' })])
+    expect(columns(draft)[0].warnings).toEqual([message(/9 missing/u, { column: 'A' })])
     expect(toUploadedIndices(draft)[0].levels).toEqual([{ date: '2024-01-09', value: 5 }])
     expect(draft.canSubmit).toBe(true)
   })
 
   it('unsorted dates, which are sorted', () => {
     const draft = read(lines('Date,A', '2024-01-03,2', '2024-01-02,1'))
-    expect(draft.sources[0].warnings).toEqual([message(/order/)])
+    expect(draft.sources[0].warnings).toEqual([message(/order/u)])
     expect(levels(draft)).toEqual([['2024-01-02', 1], ['2024-01-03', 2]])
     expect(draft.canSubmit).toBe(true)
   })
@@ -540,7 +541,7 @@ describe('what only warns', () => {
   it('a column of positive values around 0, which looks like returns', () => {
     const cells = ['0.01', '0.002', '0.005']
     const draft = read(lines('Date,A', ...cells.map((c, i) => `2024-01-0${i + 1},${c}`)))
-    expect(columns(draft)[0].warnings).toEqual([message(/returns/, { column: 'A' })])
+    expect(columns(draft)[0].warnings).toEqual([message(/returns/u, { column: 'A' })])
     expect(draft.canSubmit).toBe(true)
     expect(columns(setRoleOf(draft, 'A', 'excluded'))[0].warnings).toEqual([])
   })
@@ -555,7 +556,7 @@ describe('what only warns', () => {
     const both = addFile(a, 'b.csv', lines('Date,B', '2024-01-02,1', '2024-01-03,1', '2024-01-04,1'))
     expect(both).toMatchObject({
       overlap: { start: '2024-01-02', end: '2024-01-03' },
-      warnings: [message(/partly/)],
+      warnings: [message(/partly/u)],
       canSubmit: true,
     })
     expect(toUploadedIndices(both).map((index) => index.levels.length)).toEqual([3, 3])
@@ -567,6 +568,6 @@ describe('what only warns', () => {
 
   it('rows with more cells than the header', () => {
     const draft = read(lines('Date,A', '2024-01-02,100', '2024-01-03,100,5'))
-    expect(draft.sources[0].warnings).toEqual([message(/more cells than the header has/, { row: 3 })])
+    expect(draft.sources[0].warnings).toEqual([message(/more cells than the header has/u, { row: 3 })])
   })
 })

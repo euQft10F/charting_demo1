@@ -19,7 +19,8 @@ interface SuccessSummaryProps {
 
 /** What was stored, after submitting. Takes the focus, as the button that had it is gone. */
 export function SuccessSummary({ indices, listedNames, onShowInCharts, onUploadMore }: SuccessSummaryProps) {
-  const showable = indices.filter((i) => listedNames.includes(i.name))
+  const listed = new Set(listedNames)
+  const showable = indices.filter((i) => listed.has(i.name))
   const heading = useRef<HTMLHeadingElement>(null)
   // The charts are further up the page, so say that pressing the button did something.
   const [isShown, setShown] = useState(false)
@@ -52,7 +53,7 @@ export function SuccessSummary({ indices, listedNames, onShowInCharts, onUploadM
                 <Badge variant={role === 'benchmark' ? 'secondary' : 'outline'}>{ROLE_LABELS[role]}</Badge>
               </TableCell>
               <TableCell className="tabular-nums">
-                {levels[0]?.date} to {levels[levels.length - 1]?.date}
+                {levels[0]?.date} to {levels.at(-1)?.date}
               </TableCell>
               <TableCell className="text-right tabular-nums">{levels.length.toLocaleString('en')}</TableCell>
             </TableRow>
@@ -73,9 +74,7 @@ export function SuccessSummary({ indices, listedNames, onShowInCharts, onUploadM
         <Button type="button" variant="outline" onClick={onUploadMore}>
           Upload more
         </Button>
-        <p role="status" className="text-sm text-muted-foreground">
-          {isShown && 'Shown in all charts.'}
-        </p>
+        <output className="text-sm text-muted-foreground">{isShown && 'Shown in all charts.'}</output>
       </div>
     </div>
   )

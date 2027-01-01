@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { CHART_THEME, strategyColor } from '@/lib/colors'
+import { required } from '@/lib/required'
 import type { SlottedStrategy } from '@/lib/strategies'
 import { cn } from '@/lib/utils'
 
@@ -54,15 +55,16 @@ export function ChartCard({
   }, [expanded])
 
   const toggle = () => {
-    if (!expanded) setCollapsedHeight(placeholder.current!.offsetHeight)
+    if (!expanded) setCollapsedHeight(required(placeholder.current).offsetHeight)
     setExpanded(!expanded)
   }
 
-  const message = error ? (
-    <Message tone="error">Could not load chart: {error.message}</Message>
-  ) : (
-    emptyReason && <Message>{emptyReason}</Message>
-  )
+  let message: ReactNode = null
+  if (error) {
+    message = <Message tone="error">Could not load chart: {error.message}</Message>
+  } else if (emptyReason !== undefined) {
+    message = <Message>{emptyReason}</Message>
+  }
 
   return (
     <div ref={placeholder} style={expanded ? { height: collapsedHeight } : undefined}>
@@ -88,18 +90,9 @@ export function ChartCard({
         </CardHeader>
         <CardContent className={cn('flex flex-col gap-4', expanded && 'min-h-0 flex-1')}>
           {controls}
-          {legend && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {legend.benchmark && (
-                <LegendItem color={CHART_THEME.benchmark} label={`${legend.benchmark} (Benchmark)`} />
-              )}
-              {legend.strategies?.map((s) => (
-                <LegendItem key={s.name} color={strategyColor(s.slot)} label={`${s.name} (Strategy)`} />
-              ))}
-            </div>
-          )}
+          {legend && <Legend {...legend} />}
           <div className={cn('relative', expanded ? 'min-h-0 flex-1' : 'h-80')}>
-            {message || children}
+            {message ?? children}
             {isFetching && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60">
                 <Spinner className="size-8 text-primary" />
@@ -108,6 +101,20 @@ export function ChartCard({
           </div>
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function Legend({ benchmark, strategies }: NonNullable<ChartCardProps['legend']>) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {/* Empty when the selection has no Benchmark. */}
+      {benchmark !== undefined && benchmark !== '' && (
+        <LegendItem color={CHART_THEME.benchmark} label={`${benchmark} (Benchmark)`} />
+      )}
+      {strategies?.map((s) => (
+        <LegendItem key={s.name} color={strategyColor(s.slot)} label={`${s.name} (Strategy)`} />
+      ))}
     </div>
   )
 }

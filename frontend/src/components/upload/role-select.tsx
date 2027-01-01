@@ -14,7 +14,10 @@ interface RoleSelectProps {
 /** Picks what a column is for; Strategy is off once the Strategies are full. */
 export function RoleSelect({ draft, column, onChange }: RoleSelectProps) {
   return (
-    <Select value={column.role} onValueChange={(role) => onChange(role as UploadRole)}>
+    <Select value={column.role} onValueChange={(value) => {
+        const role = ROLES.find((r) => r === value)
+        if (role !== undefined) onChange(role)
+      }}>
       <SelectTrigger className="w-32" aria-label={`Role of ${column.name || 'unnamed column'}`}>
         <SelectValue>{ROLE_LABELS[column.role]}</SelectValue>
       </SelectTrigger>

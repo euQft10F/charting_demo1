@@ -1,7 +1,7 @@
 export type DateOrder = 'day-first' | 'month-first'
 
 const TIME = String.raw`(?:(?:T|\s+)(?<time>\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[AP]M)?)\s?(?:Z|UTC|[+-]\d{2}:?\d{2})?)?`
-const datePattern = (date: string) => new RegExp(`^${date}${TIME}$`, 'i')
+const datePattern = (date: string) => new RegExp(`^${date}${TIME}$`, 'iu')
 
 const YEAR_FIRST = datePattern(String.raw`(?<year>\d{4})(?<sep>[-/.])(?<month>\d{1,2})\k<sep>(?<day>\d{1,2})`)
 /** Named as if the month came first. */
@@ -33,7 +33,7 @@ function readMonthName(name: string): string | null {
 const fullYear = (year: string) => (year.length === 4 ? year : `${Number(year) < 30 ? '20' : '19'}${year}`)
 
 /** Twelve is only midnight with AM; `12:00` alone is noon. */
-const MIDNIGHT = /^(0?0:00(:00(\.0+)?)?(\s?AM)?|12:00(:00(\.0+)?)?\s?AM)$/i
+const MIDNIGHT = /^(0?0:00(:00(\.0+)?)?(\s?AM)?|12:00(:00(\.0+)?)?\s?AM)$/iu
 
 /** A cell written like a date, which need not be on the calendar. */
 interface DateParts {
@@ -85,14 +85,14 @@ function findUnreadable(cells: string[], dates: (string | null)[]): DateReading[
   const index = dates.indexOf(null)
   if (index < 0) return null
   const text = cells[index].trim()
-  return { index, reason: !text ? 'missing' : UNCLEAR_YEAR.test(text) ? 'unclear-year' : 'not-a-date' }
+  return { index, reason: text === '' ? 'missing' : UNCLEAR_YEAR.test(text) ? 'unclear-year' : 'not-a-date' }
 }
 
 /** Reads a column of dates, working out the day and month order from all of them unless it is given. */
 export function readDates(cells: string[], order?: DateOrder): DateReading {
-  const parts = cells.map(splitDate)
-  const open = parts.filter((p) => p?.isOrderOpen)
-  const failures = (o: DateOrder) => open.filter((p) => p && toIso(p, o) === null).length
+  const parts = cells.map((cell) => splitDate(cell))
+  const open = parts.filter((p) => p?.isOrderOpen === true)
+  const failures = (o: DateOrder) => open.filter((p) => p !== null && toIso(p, o) === null).length
   const [dayFirst, monthFirst] = [failures('day-first'), failures('month-first')]
   const used = order ?? (monthFirst < dayFirst ? 'month-first' : 'day-first')
   const dates = parts.map((p) => p && toIso(p, used))
@@ -107,12 +107,12 @@ export function readDates(cells: string[], order?: DateOrder): DateReading {
 
 export type DecimalMark = '.' | ','
 
-const SPACED = String.raw`\d{1,3}(?:[ \u00a0\u202f']\d{3})+`
+const SPACED = String.raw`\d{1,3}(?:[ \u00A0\u202F']\d{3})+`
 /** A number, whose thousands may be separated. A leading 0 rules that out: `0,123` has a decimal comma. */
 const numberPattern = (thousands: string, decimal: string) =>
   new RegExp(
     String.raw`^[+-]?(?=[${decimal}]?\d)(?:[1-9]\d{0,2}(?:[${thousands}]\d{3})+|${SPACED}|\d+)?(?:[${decimal}]\d*)?(?:e[+-]?\d+)?$`,
-    'i',
+    'iu'
   )
 const NUMBER = { '.': numberPattern(',', '.'), ',': numberPattern('.', ',') }
 
@@ -133,7 +133,7 @@ export function findDecimalMark(cells: Iterable<string>, separator: string): Dec
     const [point, comma] = [NUMBER['.'].test(text), NUMBER[','].test(text)]
     if (point && !comma) only['.']++
     if (comma && !point) only[',']++
-    if (point && comma && /[.,]/.test(text)) {
+    if (point && comma && /[.,]/u.test(text)) {
       doubtfulCell ??= cell
       if (text.includes(',')) hasComma = true
     }
@@ -150,7 +150,7 @@ export function readNumber(cell: string, mark: DecimalMark): number | null | und
   const text = cell.trim()
   if (MISSING.has(text.toLowerCase())) return null
   if (!NUMBER[mark].test(text)) return undefined
-  const plain = text.replace(mark === '.' ? /[, \u00a0\u202f']/g : /[. \u00a0\u202f']/g, '').replace(',', '.')
+  const plain = text.replace(mark === '.' ? /[, \u00A0\u202F']/gu : /[. \u00A0\u202F']/gu, '').replace(',', '.')
   const value = Number(plain)
   return Number.isFinite(value) ? value : undefined
 }

@@ -67,10 +67,10 @@ export function UploadList({ uploads }: { uploads: IndexInfo[] }) {
         }
       />
       {/* Always here, so that a screen reader hears what is put in it. */}
-      <p role="status" className="text-muted-foreground empty:sr-only">
+      <output className="block text-muted-foreground empty:sr-only">
         {/* Not once another upload has taken the name. */}
         {deletion.isSuccess && !uploads.some((u) => u.name === deletion.variables) && `Deleted “${deletion.variables}”.`}
-      </p>
+      </output>
     </section>
   )
 }

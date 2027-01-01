@@ -8,21 +8,25 @@ describe('rebase', () => {
   })
 })
 
-describe('cumulativeDifferences', () => {
-  const expectLineCloseTo = (actual: number[] | null, expected: number[] | null) => {
-    if (expected === null) return expect(actual).toBeNull()
-    expect(actual).toHaveLength(expected.length)
-    expected.forEach((e, i) => expect(actual![i]).toBeCloseTo(e, 9))
+const expectLineCloseTo = (actual: number[] | null, expected: number[] | null) => {
+  if (expected === null) {
+    expect(actual).toBeNull()
+    return
   }
-  const expectDifferences = (
-    actual: ReturnType<typeof cumulativeDifferences>,
-    expected: { benchmark: number[] | null; strategies: (number[] | null)[] },
-  ) => {
-    expectLineCloseTo(actual.benchmark, expected.benchmark)
-    expect(actual.strategies).toHaveLength(expected.strategies.length)
-    actual.strategies.forEach((line, s) => expectLineCloseTo(line, expected.strategies[s]))
-  }
+  expect(actual).toHaveLength(expected.length)
+  expected.forEach((value, i) => expect(actual?.[i]).toBeCloseTo(value, 9))
+}
 
+const expectDifferences = (
+  actual: ReturnType<typeof cumulativeDifferences>,
+  expected: { benchmark: number[] | null; strategies: (number[] | null)[] },
+) => {
+  expectLineCloseTo(actual.benchmark, expected.benchmark)
+  expect(actual.strategies).toHaveLength(expected.strategies.length)
+  actual.strategies.forEach((line, s) => expectLineCloseTo(line, expected.strategies[s]))
+}
+
+describe('cumulativeDifferences', () => {
   // Benchmark Daily Returns: +10%, -10%.
   const benchmark = [100, 110, 99]
   const strategies = [

@@ -5,6 +5,7 @@ import { fadingAreaOptions, shadedAreaOptions, showSingleAxis, themedChartOption
 import { StrategySeries } from '@/charts/strategy-series'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME, withOpacity } from '@/lib/colors'
+import { required } from '@/lib/required'
 import type { StrategyValues } from '@/lib/strategies'
 
 interface ChartHandles {
@@ -49,7 +50,7 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
   useEffect(() => {
     // No top margin: the top edge of the axis is exactly 0.
     const chart = createChart(
-      container.current!,
+      required(container.current),
       themedChartOptions({ scaleMargins: { top: 0, bottom: 0.1 } }),
     )
     // The Benchmark is added first, so the Strategies' areas overlay it.
@@ -72,21 +73,21 @@ export function DrawdownChart({ dates, benchmark, strategies, axisSide }: Drawdo
 
   // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
-    handles.current!.benchmark.setData(benchmark ? toData(dates, benchmark) : [])
+    required(handles.current).benchmark.setData(benchmark ? toData(dates, benchmark) : [])
   }, [dates, benchmark])
 
   useEffect(() => {
-    const h = handles.current!
+    const h = required(handles.current)
     showSingleAxis(h.chart, axisSide, h.benchmark)
   }, [axisSide])
 
   useEffect(() => {
-    handles.current!.strategies.sync(dates, strategies, axisSide)
+    required(handles.current).strategies.sync(dates, strategies, axisSide)
   }, [dates, strategies, axisSide])
 
   // Refit the time axis whenever the Window changes.
   useEffect(() => {
-    handles.current!.chart.timeScale().fitContent()
+    required(handles.current).chart.timeScale().fitContent()
   }, [dates])
 
   return <div ref={container} className="h-full w-full" />

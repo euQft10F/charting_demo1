@@ -42,7 +42,10 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
   const choosePreset = (preset: WindowChoice['preset']) => {
     let { start, end } = value.window
     // In date order even when the selected Indices have no Shared Days.
-    if (preset === 'Custom' && !start) [start, end] = Object.values(listedSpan(indices, selected)).sort()
+    if (preset === 'Custom' && start === '') {
+      const span = listedSpan(indices, selected)
+      ;[start, end] = span.start <= span.end ? [span.start, span.end] : [span.end, span.start]
+    }
     onChange({ ...value, window: { preset, start, end }, typed: { start, end } })
   }
   return (
@@ -50,7 +53,7 @@ export function WindowFields({ value, onChange, indices, optionalBenchmark = fal
       <SelectField
         label="Benchmark"
         className="w-44"
-        value={value.benchmark || NONE}
+        value={value.benchmark === '' ? NONE : value.benchmark}
         onValueChange={(v) => {
           const next = chooseBenchmark(value, v === NONE ? '' : v)
           if (next) onChange({ ...value, ...next })
@@ -103,16 +106,16 @@ function CustomWindowFields({ value, available, onChange }: CustomWindowFieldsPr
   const id = useId()
   const errors = customWindowErrors(value, available)
   return (['start', 'end'] as const).map((bound) => (
-    <Field key={bound} className="w-40" data-invalid={!!errors[bound]}>
+    <Field key={bound} className="w-40" data-invalid={errors[bound] !== undefined}>
       <FieldLabel htmlFor={`${id}-${bound}`}>{bound === 'start' ? 'From' : 'To'}</FieldLabel>
       <Input
         id={`${id}-${bound}`}
         type="date"
-        aria-invalid={!!errors[bound]}
+        aria-invalid={errors[bound] !== undefined}
         value={value[bound]}
         onChange={(e) => onChange({ ...value, [bound]: e.target.value })}
       />
-      <FieldError errors={[errors[bound] ? { message: errors[bound] } : undefined]} />
+      <FieldError errors={[errors[bound] === undefined ? undefined : { message: errors[bound] }]} />
     </Field>
   ))
 }

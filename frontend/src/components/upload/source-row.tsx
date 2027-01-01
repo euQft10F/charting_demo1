@@ -82,7 +82,12 @@ function PreviewTable({ source: { name, header, previewRows } }: { source: Uploa
         <TableHeader>
           <TableRow>
             {header.map((cell, i) => (
-              <TableHead key={i} className="h-8">
+              <TableHead
+                // The preview never changes order, and its cells may repeat.
+                // oxlint-disable-next-line react/no-array-index-key
+                key={i} // react-doctor-disable-line react-doctor/no-array-index-as-key
+                className="h-8"
+              >
                 {cell}
               </TableHead>
             ))}
@@ -91,9 +96,17 @@ function PreviewTable({ source: { name, header, previewRows } }: { source: Uploa
       )}
       <TableBody>
         {previewRows.map((row, i) => (
-          <TableRow key={i}>
+          <TableRow
+            // The preview never changes order, and its cells may repeat.
+            // oxlint-disable-next-line react/no-array-index-key
+            key={i} // react-doctor-disable-line react-doctor/no-array-index-as-key
+          >
             {row.map((cell, j) => (
-              <TableCell key={j} className="py-1 tabular-nums">
+              <TableCell
+                // The preview never changes order, and its cells may repeat.
+                // oxlint-disable-next-line react/no-array-index-key
+                key={j} // react-doctor-disable-line react-doctor/no-array-index-as-key
+                className="py-1 tabular-nums">
                 {cell}
               </TableCell>
             ))}

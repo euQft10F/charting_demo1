@@ -6,7 +6,6 @@ import {
   type ISeriesApi,
   type ISeriesPrimitive,
   type SeriesAttachedParameter,
-  type Time,
 } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 
@@ -16,6 +15,7 @@ import { useFitOnNewDays } from '@/charts/use-fit-on-new-days'
 import type { DrawdownPeriod } from '@/lib/api'
 import type { AxisSide } from '@/lib/axis-side'
 import { CHART_THEME } from '@/lib/colors'
+import { required } from '@/lib/required'
 import type { StrategyValues } from '@/lib/strategies'
 
 interface ChartHandles {
@@ -28,14 +28,14 @@ interface ChartHandles {
 type Target = Parameters<IPrimitivePaneRenderer['draw']>[0]
 
 /** Series primitive shading each Drawdown Period as a full-height band, behind the series. */
-class PeriodBands implements ISeriesPrimitive<Time> {
+class PeriodBands implements ISeriesPrimitive {
   private periods: DrawdownPeriod[] = []
-  private attachedTo?: SeriesAttachedParameter<Time>
+  private attachedTo?: SeriesAttachedParameter
   private readonly views = [
     { zOrder: () => 'bottom' as const, renderer: () => ({ draw: (t: Target) => this.draw(t) }) },
   ]
 
-  attached(param: SeriesAttachedParameter<Time>) {
+  attached(param: SeriesAttachedParameter) {
     this.attachedTo = param
   }
 
@@ -58,8 +58,8 @@ class PeriodBands implements ISeriesPrimitive<Time> {
     target.useBitmapCoordinateSpace(({ context, horizontalPixelRatio, bitmapSize }) => {
       context.fillStyle = CHART_THEME.periodBand
       for (const { start, end } of this.periods) {
-        const x1 = timeScale.timeToCoordinate(start as Time)
-        const x2 = timeScale.timeToCoordinate(end as Time)
+        const x1 = timeScale.timeToCoordinate(start)
+        const x2 = timeScale.timeToCoordinate(end)
         // A Period whose dates are not on the chart (mid-refresh) is simply not drawn.
         if (x1 === null || x2 === null) continue
         const left = Math.round(x1 * horizontalPixelRatio)
@@ -92,7 +92,7 @@ export function DrawdownPeriodsChart({
   const handles = useRef<ChartHandles>(null)
 
   useEffect(() => {
-    const chart = createChart(container.current!, themedChartOptions())
+    const chart = createChart(required(container.current), themedChartOptions())
     const benchmarkSeries = chart.addSeries(LineSeries, lineOptions(CHART_THEME.benchmark))
     const bands = new PeriodBands()
     benchmarkSeries.attachPrimitive(bands)
@@ -111,16 +111,16 @@ export function DrawdownPeriodsChart({
 
   // This and the effects below run after the one above, so the handles always exist.
   useEffect(() => {
-    const h = handles.current!
+    const h = required(handles.current)
     showSingleAxis(h.chart, axisSide, h.benchmark)
   }, [axisSide])
 
   useEffect(() => {
-    const h = handles.current!
+    const h = required(handles.current)
     syncLevels(h.benchmark, h.strategies, dates, benchmark, strategies, axisSide)
   }, [dates, benchmark, strategies, axisSide])
   useEffect(() => {
-    handles.current!.bands.setPeriods(periods)
+    required(handles.current).bands.setPeriods(periods)
   }, [periods])
 
   useFitOnNewDays(handles, dates)
